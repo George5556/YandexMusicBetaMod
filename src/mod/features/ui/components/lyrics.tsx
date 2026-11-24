@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { getTrackMeta } from "~/mod/features/utils/player";
 import { getCustomLyrics, setCustomLyrics, deleteCustomLyrics } from "~/mod/features/lyrics/storage";
 import { LYRICS_SETTINGS_KEYS } from "~/mod/features/lyrics/settings";
+import { readCurrentTrack, type CurrentTrack } from "~/mod/features/lyrics/current-track";
 
 import { ExpandableCard } from "@ui/components/ui/expandable-card";
 import { Label } from "@ui/components/ui/label";
@@ -13,29 +13,6 @@ import { Alert } from "@ui/components/ui/alert";
 import { toast } from "sonner";
 
 import { Info, Music2, RefreshCw, Save, Trash2 } from "lucide-react";
-
-interface CurrentTrack {
-  id: string;
-  title: string;
-  artists: string;
-}
-
-function readCurrentTrack(): CurrentTrack | null {
-  const meta = getTrackMeta();
-  if (meta.isErr()) return null;
-
-  const track = meta.value;
-  return {
-    id: String(track.id),
-    title: String(track.title ?? ""),
-    artists: Array.isArray(track.artists)
-      ? track.artists
-          .map((artist: { name?: string }) => artist?.name)
-          .filter(Boolean)
-          .join(", ")
-      : "",
-  };
-}
 
 export function Lyrics() {
   const [enabled, setEnabled] = useState(true);
@@ -51,7 +28,7 @@ export function Lyrics() {
     setIsLoadingTrack(true);
 
     try {
-      const current = readCurrentTrack();
+      const current = await readCurrentTrack();
       setTrack(current);
 
       if (current) {
