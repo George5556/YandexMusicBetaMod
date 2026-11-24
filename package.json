@@ -6,6 +6,7 @@
   "scripts": {
     "start": "bun ./src/patcher/index.ts",
     "ui:dev": "bun ./scripts/debug-copy-ui.js",
+    "dev:ui": "bun ./scripts/dev-ui.js",
     "ui:build": "vite build",
     "prettier:dev": "bun ./scripts/debug-prettier.js"
   },
