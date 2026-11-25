@@ -2,7 +2,7 @@
 
 Форк [Stephanzion/YandexMusicBetaMod](https://github.com/Stephanzion/YandexMusicBetaMod): мод-сборка десктопного приложения Яндекс Музыка, в которой Плюс разблокирован локально, а также добавлены **тексты песен без подписки** и **свои фоны интерфейса**.
 
-![Текст песни поверх своего фона](docs/screenshots/lyrics.png)
+![Текст песни без Плюса](docs/screenshots/lyrics.png)
 
 ## ✨ Что добавлено в этом форке
 
@@ -51,9 +51,13 @@
 
 ## 🖼️ Скриншоты
 
-| Меню мода | Фоны интерфейса |
+| Главный экран со своим фоном | Меню мода |
 | --- | --- |
-| ![Меню мода](docs/screenshots/menu.png) | ![Фоны интерфейса](docs/screenshots/backgrounds.png) |
+| ![Главный экран](docs/screenshots/main.png) | ![Меню мода](docs/screenshots/menu.png) |
+
+| Тексты песен | Фоны интерфейса |
+| --- | --- |
+| ![Тексты песен](docs/screenshots/lyrics-settings.png) | ![Фоны интерфейса](docs/screenshots/backgrounds.png) |
 
 ## 🛠️ Сборка из исходников
 
