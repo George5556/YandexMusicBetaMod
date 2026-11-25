@@ -100,10 +100,10 @@ function paint(settings: BackgroundSettings, dataUrl: string): void {
 
   ensureStyle().textContent = `
     html, body {
-      background-color: transparent !important;
+      background: transparent !important;
     }
     ${TRANSPARENT_SELECTORS.join(",\n    ")} {
-      background-color: transparent !important;
+      background: transparent !important;
     }
   `;
 }

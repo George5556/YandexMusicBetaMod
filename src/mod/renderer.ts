@@ -1,6 +1,6 @@
 import { initFetchInterceptor } from "~/mod/features/utils";
 import { initLyrics } from "./features/lyrics";
-import { initBackgrounds } from "./features/backgrounds";
+import { initBackgroundSettings, initBackgrounds } from "./features/backgrounds";
 
 // Инициализация мода utils для перехвата запросов к yandex api
 initFetchInterceptor();
@@ -9,6 +9,7 @@ initFetchInterceptor();
 initLyrics();
 
 // Инициализация пользовательских фонов интерфейса
+initBackgroundSettings();
 initBackgrounds();
 
 // Инициализация мода на разблокировку плюса

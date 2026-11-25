@@ -10,6 +10,7 @@ export function ExpandableCard(props: {
   titleClassName?: string | undefined;
   contentClassName?: string | undefined;
   className?: string | undefined;
+  onOpenChange?: ((open: boolean) => void) | undefined;
 }) {
   const [value, setValue] = useState(Math.random().toString());
 
@@ -19,6 +20,7 @@ export function ExpandableCard(props: {
       collapsible
       className={cn("m-3 flex flex-col gap-4 rounded-md px-3 bg-card", props.className)}
       defaultValue={props.opened ? value : undefined}
+      onValueChange={(next) => props.onOpenChange?.(next === value)}
     >
       <AccordionItem value={value}>
         <AccordionTrigger

@@ -103,7 +103,13 @@ export function Lyrics() {
   };
 
   return (
-    <ExpandableCard title="Тексты песен" icon={<Music2 className="h-4 w-4" />}>
+    <ExpandableCard
+      title="Тексты песен"
+      icon={<Music2 className="h-4 w-4" />}
+      onOpenChange={(open) => {
+        if (open) void refreshTrack();
+      }}
+    >
       <div className="flex flex-col gap-5 pt-2 px-3">
         <Alert variant="default" className="cursor-default">
           <Info />

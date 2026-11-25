@@ -443,7 +443,28 @@ export async function processBuild(build: AppBuild) {
 
   logProgress(`🛠️  Build modded app`);
 
-  await $`bun install`.cwd(buildModdedDir);
+  // Приватный пакет @yandex-music-int/* есть в app.asar, но недоступен в npm,
+  // из-за чего `bun install` падает с 404. Убираем его из package.json только
+  // на время установки, а потом возвращаем как было.
+  const packageJsonPath = path.join(buildModdedDir, "package.json");
+  const originalPackageJson = fs.readFileSync(packageJsonPath, "utf8");
+  const privateDependencies = Object.keys(JSON.parse(originalPackageJson).dependencies ?? {}).filter((name) =>
+    name.startsWith("@yandex-music-int/")
+  );
+
+  if (privateDependencies.length > 0) {
+    const packageJson = JSON.parse(originalPackageJson);
+    for (const name of privateDependencies) {
+      delete packageJson.dependencies[name];
+    }
+    fs.writeFileSync(packageJsonPath, JSON.stringify(packageJson, null, 2) + "\n");
+  }
+
+  try {
+    await $`bun install`.cwd(buildModdedDir);
+  } finally {
+    fs.writeFileSync(packageJsonPath, originalPackageJson);
+  }
 
   // await $`bunx electron .`.cwd(buildModdedDir);
 
