@@ -56,8 +56,38 @@ export function getProgress(): Result<{ duration: number; progress: number; posi
   });
 }
 
-export function getTrackMeta(): Result<any, string> {
+// Лёгкое чтение трека из props плеера: только id и обложка, без строгой
+// валидации всех полей — она ломается между версиями клиента.
+export function getPlayerTrackId(): string | null {
   const player = document.querySelector(PLAYER_SELECTOR);
+  if (!player) return null;
+
+  try {
+    const props = searchProperty(player, "entityMeta") as { entityMeta?: { id?: unknown } } | null;
+    const id = props?.entityMeta?.id;
+
+    return typeof id === "string" || typeof id === "number" ? String(id) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function getPlayerCoverUrl(): string | null {
+  const player = document.querySelector(PLAYER_SELECTOR);
+  if (!player) return null;
+
+  try {
+    const props = searchProperty(player, "entityMeta") as { entityMeta?: { coverUri?: unknown } } | null;
+    const uri = props?.entityMeta?.coverUri;
+    if (typeof uri !== "string" || !uri) return null;
+
+    return `https://${uri.replace("%%", "1000x1000")}`;
+  } catch {
+    return null;
+  }
+}
+
+export function getTrackMeta(): Result<any, string> {  const player = document.querySelector(PLAYER_SELECTOR);
   if (!player) {
     return err("Player element not found in DOM");
   }

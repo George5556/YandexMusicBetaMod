@@ -1,6 +1,7 @@
 import { initFetchInterceptor } from "~/mod/features/utils";
 import { initLyrics } from "./features/lyrics";
 import { initBackgroundSettings, initBackgrounds } from "./features/backgrounds";
+import { initLiveVisuals, initVisualSettings } from "./features/live-visuals";
 
 // Инициализация мода utils для перехвата запросов к yandex api
 initFetchInterceptor();
@@ -8,9 +9,15 @@ initFetchInterceptor();
 // Инициализация текстов песен (LRCLib + свои тексты)
 initLyrics();
 
+// Настройки живых эффектов нужны раньше фонов: от них зависит прозрачность панелей
+initVisualSettings();
+
 // Инициализация пользовательских фонов интерфейса
 initBackgroundSettings();
 initBackgrounds();
+
+// Живой фон из обложки, свечение плеера и текст на фоне
+initLiveVisuals();
 
 // Инициализация мода на разблокировку плюса
 import "./features/plus-unlocker";

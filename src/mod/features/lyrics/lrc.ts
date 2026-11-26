@@ -111,3 +111,36 @@ export function plainToLrc(plainText: string, durationMs?: number): string {
 export function isLrcLike(text: string): boolean {
   return LEADING_TIMESTAMPS.test(text);
 }
+
+export interface LrcLine {
+  timeMs: number;
+  text: string;
+}
+
+// Разбирает LRC в плоский список строк — нужен для живого текста на фоне.
+export function parseLrcLines(rawLrc: string): LrcLine[] {
+  if (!rawLrc) return [];
+
+  const timestampRe = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g;
+  const lines: LrcLine[] = [];
+
+  for (const rawLine of rawLrc.replace(/^\uFEFF/, "").split(/\r?\n/)) {
+    const matches = [...rawLine.matchAll(timestampRe)];
+    if (matches.length === 0) continue;
+
+    const text = rawLine.replace(timestampRe, "").trim();
+    if (!text) continue;
+
+    for (const match of matches) {
+      const minutes = Number(match[1]);
+      const seconds = Number(match[2]);
+      const fraction = (match[3] ?? "").padEnd(3, "0").slice(0, 3);
+      const timeMs = (minutes * 60 + seconds) * 1000 + Number(fraction);
+
+      lines.push({ timeMs, text });
+    }
+  }
+
+  lines.sort((a, b) => a.timeMs - b.timeMs);
+  return lines;
+}

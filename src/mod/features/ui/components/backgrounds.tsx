@@ -3,6 +3,10 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { BACKGROUND_LIMITS, BACKGROUND_SETTINGS_KEYS, type BackgroundFit } from "~/mod/features/backgrounds/settings";
 import { refreshBackground } from "~/mod/features/backgrounds/backgrounds";
 import { deleteBackgroundImage, getBackgroundImage, saveBackgroundImage } from "~/mod/features/backgrounds/storage";
+import {
+  LIVE_VISUALS_KEYS,
+  LIVE_VISUALS_LIMITS,
+} from "~/mod/features/live-visuals/settings";
 
 import { ExpandableCard } from "@ui/components/ui/expandable-card";
 import { Label } from "@ui/components/ui/label";
@@ -11,10 +15,11 @@ import { Button } from "@ui/components/ui/button";
 import { If } from "@ui/components/ui/if";
 import { Alert } from "@ui/components/ui/alert";
 import { Slider } from "@ui/components/ui/slider";
+import { Separator } from "@ui/components/ui/separator";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@ui/components/ui/select";
 import { toast } from "sonner";
 
-import { Image as ImageIcon, Info, Trash2, Upload } from "lucide-react";
+import { Image as ImageIcon, Info, Sparkles, Trash2, Upload } from "lucide-react";
 
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const MAX_DIMENSION = 2560;
@@ -83,16 +88,38 @@ export function Backgrounds() {
   const [fileName, setFileName] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
+  const [aurora, setAurora] = useState(true);
+  const [auroraIntensity, setAuroraIntensity] = useState<number>(LIVE_VISUALS_LIMITS.auroraIntensity.fallback);
+  const [wallpaper, setWallpaper] = useState(true);
+  const [wallpaperOpacity, setWallpaperOpacity] = useState<number>(LIVE_VISUALS_LIMITS.wallpaperOpacity.fallback);
+  const [livingCover, setLivingCover] = useState(true);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     (async () => {
-      const [savedEnabled, savedBlur, savedDim, savedFit, image] = await Promise.all([
+      const [
+        savedEnabled,
+        savedBlur,
+        savedDim,
+        savedFit,
+        image,
+        savedAurora,
+        savedAuroraIntensity,
+        savedWallpaper,
+        savedWallpaperOpacity,
+        savedLivingCover,
+      ] = await Promise.all([
         window.yandexMusicMod.getStorageValue(BACKGROUND_SETTINGS_KEYS.enabled),
         window.yandexMusicMod.getStorageValue(BACKGROUND_SETTINGS_KEYS.blur),
         window.yandexMusicMod.getStorageValue(BACKGROUND_SETTINGS_KEYS.dim),
         window.yandexMusicMod.getStorageValue(BACKGROUND_SETTINGS_KEYS.fit),
         getBackgroundImage(),
+        window.yandexMusicMod.getStorageValue(LIVE_VISUALS_KEYS.aurora),
+        window.yandexMusicMod.getStorageValue(LIVE_VISUALS_KEYS.auroraIntensity),
+        window.yandexMusicMod.getStorageValue(LIVE_VISUALS_KEYS.wallpaper),
+        window.yandexMusicMod.getStorageValue(LIVE_VISUALS_KEYS.wallpaperOpacity),
+        window.yandexMusicMod.getStorageValue(LIVE_VISUALS_KEYS.livingCover),
       ]);
 
       setEnabled(savedEnabled === true);
@@ -101,6 +128,12 @@ export function Backgrounds() {
       if (savedFit === "cover" || savedFit === "contain" || savedFit === "stretch" || savedFit === "tile") {
         setFit(savedFit);
       }
+
+      if (typeof savedAurora === "boolean") setAurora(savedAurora);
+      if (typeof savedAuroraIntensity === "number") setAuroraIntensity(savedAuroraIntensity);
+      if (typeof savedWallpaper === "boolean") setWallpaper(savedWallpaper);
+      if (typeof savedWallpaperOpacity === "number") setWallpaperOpacity(savedWallpaperOpacity);
+      if (typeof savedLivingCover === "boolean") setLivingCover(savedLivingCover);
 
       setPreview(image?.dataUrl ?? null);
       setFileName(image?.name ?? null);
@@ -185,6 +218,114 @@ export function Backgrounds() {
             Своё изображение на фоне приложения. Файл хранится локально на этом компьютере и никуда не отправляется.
           </div>
         </Alert>
+
+        <div className="flex flex-col gap-4 rounded-lg border border-border/60 p-3">
+          <div className="flex items-center gap-2 text-sm font-medium">
+            <Sparkles className="h-4 w-4" />
+            Живые эффекты
+          </div>
+
+          <div className="flex flex-col gap-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-col gap-0.5">
+                <Label htmlFor="aurora-toggle" className="cursor-pointer">
+                  Свечение плеера
+                </Label>
+                <span className="text-muted-foreground text-xs">
+                  Медленный градиент внутри плеера, оттенок сдвигается по ходу трека.
+                </span>
+              </div>
+              <Switch
+                id="aurora-toggle"
+                checked={aurora}
+                onCheckedChange={(value) => {
+                  setAurora(value);
+                  persist(LIVE_VISUALS_KEYS.aurora, value);
+                  void refreshBackground();
+                }}
+              />
+            </div>
+
+            <If condition={aurora}>
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                  <Label>Насыщенность</Label>
+                  <span className="text-muted-foreground text-xs">{auroraIntensity}%</span>
+                </div>
+                <Slider
+                  min={LIVE_VISUALS_LIMITS.auroraIntensity.min}
+                  max={LIVE_VISUALS_LIMITS.auroraIntensity.max}
+                  step={1}
+                  value={[auroraIntensity]}
+                  onValueChange={(values) => setAuroraIntensity(values[0] ?? 0)}
+                  onValueCommit={(values) => persist(LIVE_VISUALS_KEYS.auroraIntensity, values[0] ?? 0)}
+                />
+              </div>
+            </If>
+          </div>
+
+          <Separator />
+
+          <div className="flex flex-col gap-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-col gap-0.5">
+                <Label htmlFor="wallpaper-toggle" className="cursor-pointer">
+                  Текст песни на фоне
+                </Label>
+                <span className="text-muted-foreground text-xs">
+                  Текущая строка огромными буквами за интерфейсом, подсветка идёт вместе с треком.
+                </span>
+              </div>
+              <Switch
+                id="wallpaper-toggle"
+                checked={wallpaper}
+                onCheckedChange={(value) => {
+                  setWallpaper(value);
+                  persist(LIVE_VISUALS_KEYS.wallpaper, value);
+                }}
+              />
+            </div>
+
+            <If condition={wallpaper}>
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                  <Label>Прозрачность</Label>
+                  <span className="text-muted-foreground text-xs">{wallpaperOpacity}%</span>
+                </div>
+                <Slider
+                  min={LIVE_VISUALS_LIMITS.wallpaperOpacity.min}
+                  max={LIVE_VISUALS_LIMITS.wallpaperOpacity.max}
+                  step={1}
+                  value={[wallpaperOpacity]}
+                  onValueChange={(values) => setWallpaperOpacity(values[0] ?? 0)}
+                  onValueCommit={(values) => persist(LIVE_VISUALS_KEYS.wallpaperOpacity, values[0] ?? 0)}
+                />
+              </div>
+            </If>
+          </div>
+
+          <Separator />
+
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-col gap-0.5">
+              <Label htmlFor="living-cover-toggle" className="cursor-pointer">
+                Фон из обложки трека
+              </Label>
+              <span className="text-muted-foreground text-xs">
+                На каждом треке фон сменяется размытой обложкой. Своё изображение остаётся запасным.
+              </span>
+            </div>
+            <Switch
+              id="living-cover-toggle"
+              checked={livingCover}
+              onCheckedChange={(value) => {
+                setLivingCover(value);
+                persist(LIVE_VISUALS_KEYS.livingCover, value);
+                void refreshBackground();
+              }}
+            />
+          </div>
+        </div>
 
         <div className="flex items-center gap-3">
           <Switch id="backgrounds-toggle" checked={enabled} onCheckedChange={handleToggle} />

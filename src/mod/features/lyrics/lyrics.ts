@@ -159,6 +159,12 @@ function resolveLyricsOnce(trackId: string, format: LyricsFormat): Promise<Resol
   return promise;
 }
 
+// Готовый LRC текущего трека для живых визуализаций (текст на фоне).
+export async function getSyncedLyricsText(trackId: string): Promise<string> {
+  const resolved = await resolveLyricsOnce(trackId, "LRC");
+  return resolved.text;
+}
+
 function buildNotFoundResponse(format: LyricsFormat): Response {
   const text = format === "LRC" ? `[00:00.00]${NOT_FOUND_MESSAGE}` : NOT_FOUND_MESSAGE;
   return textResponse(text);
