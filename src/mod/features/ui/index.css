@@ -156,3 +156,39 @@ div[data-test-id="LIKES_HISTORY_COVERS"] {
 div[class*="PageHeaderArtist_donateControl__"] {
   display: none !important;
 }
+
+/* Радужная подпись сборки в шапке меню мода */
+.dorogoy-rainbow {
+  background-image: linear-gradient(
+    90deg,
+    #ff4d6d,
+    #ffa53d,
+    #ffe35c,
+    #6ee7b7,
+    #60a5fa,
+    #c084fc,
+    #ff4d6d
+  );
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 6px rgba(255, 120, 200, 0.3));
+  animation: dorogoy-rainbow-slide 7s linear infinite;
+}
+
+@keyframes dorogoy-rainbow-slide {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 300% 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dorogoy-rainbow {
+    animation: none;
+  }
+}

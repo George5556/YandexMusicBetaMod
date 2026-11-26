@@ -152,8 +152,15 @@ export default function App() {
                   backgroundImage: `url(${logo})`,
                 }}
               />
-              <span className="text-foreground text-base font-semibold">Yandex Music Mod</span>
-              <span className="text-muted-foreground text-xs font-semibold">v{import.meta.env.VITE_MOD_VERSION}</span>
+              <div className="flex flex-col leading-tight">
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-foreground text-base font-semibold">Yandex Music Mod</span>
+                  <span className="text-muted-foreground text-xs font-semibold">
+                    v{import.meta.env.VITE_MOD_VERSION}
+                  </span>
+                </div>
+                <span className="dorogoy-rainbow text-[11px] font-semibold leading-none">modded by Dorogoy</span>
+              </div>
             </div>
 
             <div className="flex items-center gap-2">
