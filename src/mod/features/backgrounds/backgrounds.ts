@@ -19,50 +19,57 @@ const TRANSPARENT_SELECTORS = [
   '[class*="TitleBar_root"]',
   '[class*="Navbar_root"]',
   '[class*="Content_main"]',
+  // Шапки страниц: фон закреплённой панели и градиенты рисуются
+  // по среднему цвету обложки и перекрывают пользовательский фон.
+  '[class*="StickyHeader_container"]',
+  '[class*="StickyHeader_backdrop"]',
+  '[class*="InnerHeader_backdrop"]',
+  '[class*="averageColorBackground"]',
 ];
 
 let applyPromise: Promise<void> | null = null;
 let applyAgain = false;
 let initialized = false;
+let imageLayerElement: HTMLDivElement | null = null;
+let dimLayerElement: HTMLDivElement | null = null;
 
-function mountContainer(): HTMLElement {
-  return document.body ?? document.documentElement;
+function createLayer(id: string): HTMLDivElement {
+  const layer = document.createElement("div");
+  layer.id = id;
+  layer.setAttribute("aria-hidden", "true");
+  layer.style.position = "fixed";
+  layer.style.inset = "0";
+  layer.style.zIndex = "-1";
+  layer.style.pointerEvents = "none";
+
+  return layer;
 }
 
 function ensureImageLayer(): HTMLDivElement {
-  let layer = document.getElementById(IMAGE_LAYER_ID) as HTMLDivElement | null;
-  if (layer) return layer;
+  if (!imageLayerElement) {
+    imageLayerElement = createLayer(IMAGE_LAYER_ID);
+    imageLayerElement.style.backgroundPosition = "center center";
+    imageLayerElement.style.transformOrigin = "center center";
+  }
 
-  layer = document.createElement("div");
-  layer.id = IMAGE_LAYER_ID;
-  layer.setAttribute("aria-hidden", "true");
-  layer.style.position = "fixed";
-  layer.style.inset = "0";
-  layer.style.zIndex = "-1";
-  layer.style.backgroundPosition = "center center";
-  layer.style.transformOrigin = "center center";
-  layer.style.pointerEvents = "none";
-  mountContainer().prepend(layer);
+  // Слои живут в <html>: приложение перерисовывает <body> и стирает чужие узлы.
+  if (!imageLayerElement.isConnected) {
+    document.documentElement.prepend(imageLayerElement);
+  }
 
-  return layer;
+  return imageLayerElement;
 }
 
 function ensureDimLayer(): HTMLDivElement {
-  let layer = document.getElementById(DIM_LAYER_ID) as HTMLDivElement | null;
-  if (layer) return layer;
+  if (!dimLayerElement) {
+    dimLayerElement = createLayer(DIM_LAYER_ID);
+  }
 
-  layer = document.createElement("div");
-  layer.id = DIM_LAYER_ID;
-  layer.setAttribute("aria-hidden", "true");
-  layer.style.position = "fixed";
-  layer.style.inset = "0";
-  layer.style.zIndex = "-1";
-  layer.style.pointerEvents = "none";
+  if (!dimLayerElement.isConnected) {
+    ensureImageLayer().after(dimLayerElement);
+  }
 
-  const imageLayer = ensureImageLayer();
-  imageLayer.after(layer);
-
-  return layer;
+  return dimLayerElement;
 }
 
 function ensureStyle(): HTMLStyleElement {
@@ -88,7 +95,7 @@ function paint(settings: BackgroundSettings, dataUrl: string): void {
   const fit = FIT_STYLES[settings.fit];
 
   imageLayer.style.display = "block";
-  imageLayer.style.backgroundImage = `url("${dataUrl}")`;
+  imageLayer.style.backgroundImage = `url("${dataUrl.replace(/"/g, "%22")}")`;
   imageLayer.style.backgroundSize = fit.size;
   imageLayer.style.backgroundRepeat = fit.repeat;
   imageLayer.style.backgroundColor = settings.fit === "contain" ? "#0a0a0f" : "transparent";
@@ -104,6 +111,11 @@ function paint(settings: BackgroundSettings, dataUrl: string): void {
     }
     ${TRANSPARENT_SELECTORS.join(",\n    ")} {
       background: transparent !important;
+    }
+    /* Плеер красится в средний цвет обложки — делаем его стеклянным,
+       чтобы пользовательский фон было видно и под плеером. */
+    [data-test-id="PLAYERBAR_DESKTOP"] {
+      --player-average-color-background: rgba(12, 12, 16, 0.55) !important;
     }
   `;
 }
@@ -162,5 +174,28 @@ export function initBackgrounds(): void {
 
   window.yandexMusicMod.onStorageChanged((key: string) => {
     if (key.startsWith("backgrounds/")) void refreshBackground();
+  });
+
+  // Приложение пересобирает <body> и удаляет слои фона — возвращаем их на место.
+  let restoreScheduled = false;
+  const scheduleRestore = () => {
+    if (restoreScheduled) return;
+    restoreScheduled = true;
+
+    requestAnimationFrame(() => {
+      restoreScheduled = false;
+
+      if (!getSettings()?.enabled) return;
+      if (!imageLayerElement && !dimLayerElement) return;
+      if (imageLayerElement?.style.display === "none") return;
+
+      ensureImageLayer();
+      ensureDimLayer();
+    });
+  };
+
+  new MutationObserver(scheduleRestore).observe(document.documentElement, { childList: true });
+  new MutationObserver(scheduleRestore).observe(document.body ?? document.documentElement, {
+    childList: true,
   });
 }

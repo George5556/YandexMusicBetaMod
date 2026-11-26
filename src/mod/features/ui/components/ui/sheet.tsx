@@ -46,6 +46,14 @@ function SheetContent({
 }) {
   return (
     <SheetPortal>
+      {/* Полоса над оверлеем: он начинается ниже тайтлбара, чтобы кнопки окна
+          оставались доступными, и без неё виден не затемнённый край фона. */}
+      <div
+        aria-hidden
+        data-slot="sheet-overlay-top"
+        className="animate-in fade-in-0 pointer-events-none fixed inset-x-0 top-0 z-[690] bg-black/50 duration-200"
+        style={{ height: "var(--ym-spacer-size-xxxl)" }}
+      />
       <SheetOverlay />
       <SheetPrimitive.Content
         data-slot="sheet-content"
