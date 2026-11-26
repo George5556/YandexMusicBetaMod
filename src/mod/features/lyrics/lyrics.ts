@@ -98,7 +98,9 @@ async function lookupTrackInfo(trackId: string): Promise<TrackInfo | null> {
 async function resolveLyrics(trackId: string, format: LyricsFormat): Promise<ResolvedLyrics> {
   const custom = await getCustomLyrics(trackId);
   if (custom?.text?.trim()) {
-    return { text: toFormat(custom.text, format, undefined), source: "custom", synced: isLrcLike(custom.text) };
+    const synced = isLrcLike(custom.text);
+    const durationMs = format === "LRC" && !synced ? (await lookupTrackInfo(trackId))?.durationMs : undefined;
+    return { text: toFormat(custom.text, format, durationMs), source: "custom", synced };
   }
 
   const cacheKey = `${trackId}:${format}`;

@@ -76,8 +76,8 @@ async function prepareImage(file: File): Promise<string> {
 
 export function Backgrounds() {
   const [enabled, setEnabled] = useState(false);
-  const [blur, setBlur] = useState(BACKGROUND_LIMITS.blur.fallback);
-  const [dim, setDim] = useState(BACKGROUND_LIMITS.dim.fallback);
+  const [blur, setBlur] = useState<number>(BACKGROUND_LIMITS.blur.fallback);
+  const [dim, setDim] = useState<number>(BACKGROUND_LIMITS.dim.fallback);
   const [fit, setFit] = useState<BackgroundFit>("cover");
   const [preview, setPreview] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);

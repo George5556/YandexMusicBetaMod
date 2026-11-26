@@ -3,7 +3,7 @@ const TIMESTAMP = /\[(\d{1,3}):(\d{1,2})(?::(\d{1,2}))?(?:[.:](\d{1,3}))?\]/;
 const WORD_TIMESTAMP = /<\d{1,3}:\d{1,2}(?::\d{1,2})?(?:[.:]\d{1,3})?>/g;
 const INLINE_TIMESTAMP = /\[\d{1,3}:\d{1,2}(?::\d{1,2})?(?:[.:]\d{1,3})?\]/g;
 const LEADING_TAGS =
-  /^\s*(?:(?:\[\d{1,3}:\d{1,2}(?::\d{1,2})?(?:[.:]\d{1,3})?\])|\[(?:ar|al|ti|by|offset|length|re|ve|au):[^\]]*\])+\s*/;
+  /^\s*(?:(?:\[\d{1,3}:\d{1,2}(?::\d{1,2})?(?:[.:]\d{1,3})?\])|\[(?:ar|al|ti|by|offset|length|re|ve|au):[^\]]*\])+\s*/i;
 
 interface ParsedTimestamp {
   minutes: number;
@@ -49,11 +49,11 @@ function formatSeconds(totalSeconds: number): string {
 }
 
 // Приводит LRC к формату, который понимает плеер Яндекс Музыки: [mm:ss.xx]текст.
-// Заодно убирает word-sync теги <mm:ss.xx> и часы в таймкодах.
+// Заодно убирает word-sync теги <mm:ss.xx>, часы в таймкодах и разворачивает множественные таймкоды в строке.
 export function sanitizeLrc(rawLrc: string): string {
   if (!rawLrc) return "";
 
-  const result: string[] = [];
+  const entries: Array<{ sortMs: number; line: string }> = [];
 
   for (const rawLine of rawLrc.replace(/^\uFEFF/, "").split(/\r?\n/)) {
     const line = rawLine.replace(WORD_TIMESTAMP, "");
@@ -63,13 +63,19 @@ export function sanitizeLrc(rawLrc: string): string {
     const text = line.slice(leading[0].length).replace(INLINE_TIMESTAMP, "").trim();
     if (!text) continue;
 
-    const timestamp = parseTimestamp(leading[1] ?? "");
-    if (!timestamp) continue;
+    const timestamps = leading[1]?.match(new RegExp(TIMESTAMP.source, "g")) ?? [];
+    for (const rawTs of timestamps) {
+      const timestamp = parseTimestamp(rawTs);
+      if (!timestamp) continue;
 
-    result.push(`${formatTimestamp(timestamp)}${text}`);
+      const sortMs =
+        (timestamp.minutes * 60 + timestamp.seconds) * 1000 + Number(timestamp.centiseconds) * 10;
+      entries.push({ sortMs, line: `${formatTimestamp(timestamp)}${text}` });
+    }
   }
 
-  return result.join("\n");
+  entries.sort((a, b) => a.sortMs - b.sortMs);
+  return entries.map((entry) => entry.line).join("\n");
 }
 
 // Убирает таймкоды из LRC, чтобы показать синхронизированный текст в обычном режиме.
@@ -97,7 +103,7 @@ export function plainToLrc(plainText: string, durationMs?: number): string {
   if (lines.length === 0) return "";
 
   const totalSeconds = durationMs && durationMs > 10_000 ? durationMs / 1000 : lines.length * 4;
-  const step = Math.max(1, Math.floor(totalSeconds / (lines.length + 1)));
+  const step = Math.max(1, totalSeconds / (lines.length + 1));
 
   return lines.map((line, index) => `${formatSeconds(index * step)}${line}`).join("\n");
 }

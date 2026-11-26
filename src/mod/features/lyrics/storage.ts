@@ -41,11 +41,16 @@ function openDb(): Promise<IDBDatabase | null> {
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => {
         console.warn("[Lyrics] IndexedDB is unavailable:", request.error);
+        dbPromise = null;
         resolve(null);
       };
-      request.onblocked = () => resolve(null);
+      request.onblocked = () => {
+        dbPromise = null;
+        resolve(null);
+      };
     } catch (error) {
       console.warn("[Lyrics] Failed to open IndexedDB:", error);
+      dbPromise = null;
       resolve(null);
     }
   });

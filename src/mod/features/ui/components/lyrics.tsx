@@ -167,7 +167,7 @@ export function Lyrics() {
               <div className="flex flex-col">
                 <span className="text-sm font-semibold">Свой текст для текущего трека</span>
                 <span className="text-muted-foreground text-xs">
-                  {track ? `${track.artists} — ${track.title}` : "Трек не найден в плеере"}
+                  {track ? [track.artists, track.title].filter(Boolean).join(" — ") || `Трек #${track.id}` : "Трек не найден в плеере"}
                 </span>
               </div>
 

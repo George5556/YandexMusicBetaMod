@@ -30,11 +30,16 @@ function openDatabase(): Promise<IDBDatabase | null> {
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => {
         console.warn("[Backgrounds] IndexedDB is unavailable:", request.error);
+        dbPromise = null;
         resolve(null);
       };
-      request.onblocked = () => resolve(null);
+      request.onblocked = () => {
+        dbPromise = null;
+        resolve(null);
+      };
     } catch (error) {
       console.warn("[Backgrounds] Failed to open IndexedDB:", error);
+      dbPromise = null;
       resolve(null);
     }
   });
