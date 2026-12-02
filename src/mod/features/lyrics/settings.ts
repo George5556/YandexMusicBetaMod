@@ -2,18 +2,21 @@ export interface LyricsSettings {
   enabled: boolean;
   preferSynced: boolean;
   unlockNonMusic: boolean;
+  useLrclib: boolean;
 }
 
 export const LYRICS_SETTINGS_KEYS = {
   enabled: "lyrics/enabled",
   preferSynced: "lyrics/preferSynced",
   unlockNonMusic: "lyrics/unlockNonMusic",
+  useLrclib: "lyrics/useLrclib",
 } as const;
 
 const DEFAULT_SETTINGS: LyricsSettings = {
   enabled: true,
   preferSynced: true,
   unlockNonMusic: false,
+  useLrclib: true,
 };
 
 let currentSettings: LyricsSettings = { ...DEFAULT_SETTINGS };
@@ -24,16 +27,18 @@ function readBoolean(value: unknown, fallback: boolean): boolean {
 }
 
 async function loadSettings(): Promise<void> {
-  const [enabled, preferSynced, unlockNonMusic] = await Promise.all([
+  const [enabled, preferSynced, unlockNonMusic, useLrclib] = await Promise.all([
     window.yandexMusicMod.getStorageValue(LYRICS_SETTINGS_KEYS.enabled),
     window.yandexMusicMod.getStorageValue(LYRICS_SETTINGS_KEYS.preferSynced),
     window.yandexMusicMod.getStorageValue(LYRICS_SETTINGS_KEYS.unlockNonMusic),
+    window.yandexMusicMod.getStorageValue(LYRICS_SETTINGS_KEYS.useLrclib),
   ]);
 
   currentSettings = {
     enabled: readBoolean(enabled, DEFAULT_SETTINGS.enabled),
     preferSynced: readBoolean(preferSynced, DEFAULT_SETTINGS.preferSynced),
     unlockNonMusic: readBoolean(unlockNonMusic, DEFAULT_SETTINGS.unlockNonMusic),
+    useLrclib: readBoolean(useLrclib, DEFAULT_SETTINGS.useLrclib),
   };
 }
 
@@ -66,6 +71,12 @@ export function initSettings(): void {
         currentSettings = {
           ...currentSettings,
           unlockNonMusic: readBoolean(value, DEFAULT_SETTINGS.unlockNonMusic),
+        };
+        break;
+      case LYRICS_SETTINGS_KEYS.useLrclib:
+        currentSettings = {
+          ...currentSettings,
+          useLrclib: readBoolean(value, DEFAULT_SETTINGS.useLrclib),
         };
         break;
     }

@@ -103,6 +103,11 @@ async function resolveLyrics(trackId: string, format: LyricsFormat): Promise<Res
     return { text: toFormat(custom.text, format, durationMs), source: "custom", synced };
   }
 
+  await ensureSettingsLoaded();
+  if (!getSettings().useLrclib) {
+    return { text: "", source: "none", synced: false };
+  }
+
   const cacheKey = `${trackId}:${format}`;
 
   const cached = await getCachedLyrics(cacheKey);
@@ -188,6 +193,12 @@ export function initLyrics(): void {
 
     const trackId = decodeTrackId(match[1] ?? "");
     if (!trackId || !isTrackAllowed(trackId, settings.unlockNonMusic)) return undefined;
+
+    // Без LRCLib отдаём официальный текст Яндекса, кроме треков со своим текстом.
+    if (!settings.useLrclib) {
+      const custom = await getCustomLyrics(trackId);
+      if (!custom?.text?.trim()) return undefined;
+    }
 
     const format = readFormat(new URL(request.url));
 

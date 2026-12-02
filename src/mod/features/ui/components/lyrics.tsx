@@ -18,6 +18,7 @@ export function Lyrics() {
   const [enabled, setEnabled] = useState(true);
   const [preferSynced, setPreferSynced] = useState(true);
   const [unlockNonMusic, setUnlockNonMusic] = useState(false);
+  const [useLrclib, setUseLrclib] = useState(true);
 
   const [track, setTrack] = useState<CurrentTrack | null>(null);
   const [customText, setCustomText] = useState("");
@@ -44,15 +45,17 @@ export function Lyrics() {
 
   useEffect(() => {
     (async () => {
-      const [savedEnabled, savedPreferSynced, savedUnlockNonMusic] = await Promise.all([
+      const [savedEnabled, savedPreferSynced, savedUnlockNonMusic, savedUseLrclib] = await Promise.all([
         window.yandexMusicMod.getStorageValue(LYRICS_SETTINGS_KEYS.enabled),
         window.yandexMusicMod.getStorageValue(LYRICS_SETTINGS_KEYS.preferSynced),
         window.yandexMusicMod.getStorageValue(LYRICS_SETTINGS_KEYS.unlockNonMusic),
+        window.yandexMusicMod.getStorageValue(LYRICS_SETTINGS_KEYS.useLrclib),
       ]);
 
       setEnabled(savedEnabled !== false);
       setPreferSynced(savedPreferSynced !== false);
       setUnlockNonMusic(savedUnlockNonMusic === true);
+      setUseLrclib(savedUseLrclib !== false);
 
       void refreshTrack();
     })();
@@ -115,7 +118,7 @@ export function Lyrics() {
           <Info />
           <div className="text-sm text-muted-foreground">
             Тексты берутся из открытой базы LRCLib и не требуют подписки Плюс. Если трека нет в базе — добавьте свой
-            текст ниже.
+            текст ниже. С Плюсом LRCLib можно отключить — тогда показывается официальный текст Яндекса.
           </div>
         </Alert>
 
@@ -134,6 +137,26 @@ export function Lyrics() {
         </div>
 
         <If condition={enabled}>
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-col gap-0.5">
+              <Label htmlFor="lyrics-lrclib-toggle" className="cursor-pointer">
+                Брать тексты из LRCLib
+              </Label>
+              <span className="text-muted-foreground text-xs">
+                Выключите, если есть Плюс — тогда показывается официальный текст Яндекса. Свои тексты из поля ниже работают в
+                любом случае. Переключите трек, чтобы применить.
+              </span>
+            </div>
+            <Switch
+              id="lyrics-lrclib-toggle"
+              checked={useLrclib}
+              onCheckedChange={(value) => {
+                setUseLrclib(value);
+                window.yandexMusicMod.setStorageValue(LYRICS_SETTINGS_KEYS.useLrclib, value);
+              }}
+            />
+          </div>
+
           <div className="flex items-center gap-3">
             <Switch
               id="lyrics-prefer-synced-toggle"
