@@ -16,9 +16,9 @@ jobs:
       - name: Install toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang lld
+          sudo apt-get install -y clang lld ldid
           clang --version
-          ls -la /usr/bin/ld64.lld /usr/bin/lld 2>/dev/null || true
+          ldid -h 2>&1 | head -3 || true
 
       - name: Fetch iOS SDK
         run: |
@@ -51,6 +51,8 @@ jobs:
             -o ios-tweak/out/MapleTweak.dylib 2>&1 | tee ios-tweak/out/build.log
           ls -la ios-tweak/out
           file ios-tweak/out/MapleTweak.dylib || true
+          ldid -S ios-tweak/out/MapleTweak.dylib
+          ldid -e ios-tweak/out/MapleTweak.dylib | head -5 || true
 
       - uses: actions/upload-artifact@v4
         if: always()
