@@ -382,7 +382,6 @@ static void MapleApplyAccent(void) {
 
     if (gEmitter) {
         gEmitter.emitterCells.firstObject.color = accent.CGColor;
-        gEmitter.emitterCells.firstObject.colorBlendFactor = 1.0;
     }
 }
 
