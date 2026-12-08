@@ -9,28 +9,38 @@ on:
 
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Show toolchain
+      - name: Install toolchain
         run: |
-          xcodebuild -version
-          xcrun --sdk iphoneos --show-sdk-version
+          sudo apt-get update
+          sudo apt-get install -y clang lld
+          clang --version
+          ls -la /usr/bin/ld64.lld /usr/bin/lld 2>/dev/null || true
+
+      - name: Fetch iOS SDK
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git "$RUNNER_TEMP/sdks"
+          cd "$RUNNER_TEMP/sdks"
+          git sparse-checkout set iPhoneOS16.5.sdk
+          du -sh iPhoneOS16.5.sdk
+          ls iPhoneOS16.5.sdk | head
 
       - name: Build dylib
         run: |
           set -o pipefail
-          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          SDK="$RUNNER_TEMP/sdks/iPhoneOS16.5.sdk"
           mkdir -p ios-tweak/out
-          xcrun --sdk iphoneos clang \
-            -arch arm64 \
-            -miphoneos-version-min=16.0 \
+          clang -target arm64-apple-ios16.0 \
             -isysroot "$SDK" \
             -dynamiclib \
             -fobjc-arc \
             -O2 \
             -Wall \
+            -fuse-ld=lld \
+            -Wl,-platform_version,ios,16.0,16.5 \
             -framework UIKit \
             -framework Foundation \
             -framework MediaPlayer \
@@ -42,19 +52,11 @@ jobs:
           ls -la ios-tweak/out
           file ios-tweak/out/MapleTweak.dylib || true
 
-      - name: Sign (ad-hoc)
-        run: |
-          codesign --force --sign - ios-tweak/out/MapleTweak.dylib || true
-          codesign -dv ios-tweak/out/MapleTweak.dylib || true
-
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: MapleTweak
           path: |
             ios-tweak/out/MapleTweak.dylib
             ios-tweak/out/build.log
-          if-no-files-found: error
-
-      - name: Show build log on failure
-        if: failure()
-        run: cat ios-tweak/out/build.log || true
+          if-no-files-found: warn
