@@ -339,7 +339,7 @@ static void MapleLayout(UIWindow *window) {
     if (!gShade) {
         gShade = [[UIView alloc] initWithFrame:window.bounds];
         gShade.userInteractionEnabled = NO;
-        gShade.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.30];
+        gShade.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.44];
         gShade.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     }
     if (gShade.superview != window) {
