@@ -13,6 +13,8 @@
 static NSString *const kSkipKey = @"MapleModSkip";
 
 static UIImageView *gBackground;
+static UIImage *gBackgroundImage;
+static UIImageView *gVeil;
 static UIView *gShade;
 static UIView *gLyricBox;
 static UILabel *gLyricBase;
@@ -305,6 +307,7 @@ static void MapleLayout(UIWindow *window) {
         gBackground.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
 
         UIImage *img = MapleLoadBackground();
+        gBackgroundImage = img;
         if (img) {
             gBackground.image = img;
         } else {
@@ -335,6 +338,9 @@ static void MapleLayout(UIWindow *window) {
         [window insertSubview:gBackground atIndex:0];
     }
     gBackground.frame = window.bounds;
+    if (gBackground.layer.sublayers.count > 0) {
+        gBackground.layer.sublayers.firstObject.frame = gBackground.bounds;
+    }
 
     if (!gShade) {
         gShade = [[UIView alloc] initWithFrame:window.bounds];
@@ -358,6 +364,19 @@ static void MapleLayout(UIWindow *window) {
     gLyricBase.frame = box.bounds;
     gLyricFill.frame = box.bounds;
 
+    if (gBackgroundImage) {
+        if (!gVeil) {
+            gVeil = [[UIImageView alloc] initWithFrame:window.bounds];
+            gVeil.contentMode = UIViewContentModeScaleAspectFill;
+            gVeil.clipsToBounds = YES;
+            gVeil.userInteractionEnabled = NO;
+            gVeil.image = gBackgroundImage;
+            gVeil.alpha = 0.16;
+        }
+        if (gVeil.superview != window) [window insertSubview:gVeil belowSubview:box];
+        gVeil.frame = window.bounds;
+    }
+
     if (!gDebug) {
         gDebug = [[UILabel alloc] initWithFrame:CGRectZero];
         gDebug.font = [UIFont monospacedSystemFontOfSize:9 weight:UIFontWeightRegular];
@@ -375,7 +394,7 @@ static void MapleLayout(UIWindow *window) {
 }
 
 static void MapleClearOpaqueContainers(UIView *view, CGSize screen, NSInteger depth) {
-    if (!view || depth > 3) return;
+    if (!view || depth > 8) return;
 
     if ([view isKindOfClass:UIControl.class] || [view isKindOfClass:UILabel.class] ||
         [view isKindOfClass:UIImageView.class] || [view isKindOfClass:UITextView.class] ||
@@ -387,6 +406,7 @@ static void MapleClearOpaqueContainers(UIView *view, CGSize screen, NSInteger de
     CGFloat area = view.bounds.size.width * view.bounds.size.height;
     if (alpha > 0.9 && area > screen.width * screen.height * 0.30) {
         view.backgroundColor = UIColor.clearColor;
+        view.layer.backgroundColor = UIColor.clearColor.CGColor;
     }
 
     for (UIView *sub in view.subviews) {
@@ -399,6 +419,7 @@ static void MapleApplyChrome(void) {
     if (!window) return;
 
     window.backgroundColor = UIColor.clearColor;
+    window.layer.backgroundColor = UIColor.clearColor.CGColor;
 
     UIViewController *vc = window.rootViewController;
     NSMutableArray<UIViewController *> *stack = [NSMutableArray array];
@@ -481,15 +502,36 @@ static double MapleLineProgress(void) {
     return MIN(1.0, MAX(0.0, ratio));
 }
 
-static void MapleFetchLrclib(NSString *title, NSString *artist) {
-    if (title.length == 0) return;
+static NSString *MapleCleanTrackTitle(NSString *title) {
+    if (title.length == 0) return @"";
 
-    NSString *expectedKey = [NSString stringWithFormat:@"%@|%@", MapleNormalize(title), MapleNormalize(artist ?: @"")];
-    @synchronized (gLrclibTried) {
-        if ([gLrclibTried containsObject:expectedKey]) return;
-        [gLrclibTried addObject:expectedKey];
+    NSMutableString *clean = [title mutableCopy];
+    for (NSString *marker in @[@" (", @" ["]) {
+        NSRange cut = [clean rangeOfString:marker];
+        if (cut.location != NSNotFound) {
+            [clean deleteCharactersInRange:NSMakeRange(cut.location, clean.length - cut.location)];
+        }
     }
 
+    NSRange dash = [clean rangeOfString:@" - "];
+    if (dash.location != NSNotFound) {
+        NSString *tail = [[clean substringFromIndex:dash.location] lowercaseString];
+        if ([tail containsString:@"remaster"] || [tail containsString:@"live"] ||
+            [tail containsString:@"version"] || [tail containsString:@"remix"]) {
+            [clean deleteCharactersInRange:NSMakeRange(dash.location, clean.length - dash.location)];
+        }
+    }
+
+    return [clean stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+}
+
+static NSString *MapleFirstArtist(NSString *artist) {
+    if (artist.length == 0) return @"";
+    NSString *first = [artist componentsSeparatedByString:@","].firstObject ?: @"";
+    return [first stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+}
+
+static void MapleFetchLrclibQuery(NSString *title, NSString *artist, NSString *expectedKey, void (^done)(BOOL found)) {
     NSURLComponents *components = [NSURLComponents componentsWithString:@"https://lrclib.net/api/search"];
     components.queryItems = @[
         [NSURLQueryItem queryItemWithName:@"track_name" value:title],
@@ -501,24 +543,48 @@ static void MapleFetchLrclib(NSString *title, NSString *artist) {
 
     [[[NSURLSession sharedSession] dataTaskWithRequest:request
                                      completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
-        if (error || data.length == 0) return;
+        if (error || data.length == 0) { done(NO); return; }
 
         id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
-        if (![json isKindOfClass:NSArray.class]) return;
+        if (![json isKindOfClass:NSArray.class]) { done(NO); return; }
 
         for (NSDictionary *item in json) {
             NSString *synced = item[@"syncedLyrics"];
             if (![synced isKindOfClass:NSString.class] || synced.length == 0) continue;
-            if ([MapleNormalize(item[@"trackName"] ?: @"") isEqualToString:MapleNormalize(title)]) {
+
+            NSString *trackName = item[@"trackName"] ?: @"";
+            if ([MapleNormalize(trackName) isEqualToString:MapleNormalize(title)]) {
                 dispatch_async(dispatch_get_main_queue(), ^{
                     if (![gTrackKey isEqualToString:expectedKey]) return;
                     gLines = MapleParseLrc(synced);
                     gLyricSource = @"lrclib";
                 });
+                done(YES);
                 return;
             }
         }
+
+        done(NO);
     }] resume];
+}
+
+static void MapleFetchLrclib(NSString *title, NSString *artist) {
+    NSString *cleanTitle = MapleCleanTrackTitle(title);
+    if (cleanTitle.length == 0) return;
+
+    NSString *firstArtist = MapleFirstArtist(artist);
+    NSString *guardKey = [NSString stringWithFormat:@"%@|%@", MapleNormalize(cleanTitle), MapleNormalize(firstArtist)];
+
+    @synchronized (gLrclibTried) {
+        if ([gLrclibTried containsObject:guardKey]) return;
+        [gLrclibTried addObject:guardKey];
+    }
+
+    NSString *expectedKey = gTrackKey ?: @"";
+    MapleFetchLrclibQuery(cleanTitle, firstArtist, expectedKey, ^(BOOL found) {
+        if (found || firstArtist.length == 0) return;
+        MapleFetchLrclibQuery(cleanTitle, @"", expectedKey, ^(BOOL ignored) {});
+    });
 }
 
 static void MapleTick(void) {
@@ -577,9 +643,13 @@ static void MapleTick(void) {
     gFillMask.frame = CGRectMake(0, 0, width * progress, gLyricBase.bounds.size.height);
 
 #if MAPLE_DEBUG
-    gDebug.text = [NSString stringWithFormat:@"MapleMod v0.1 %@\n%@ — %@\npos %.1f src %@ lines %lu",
-                   gLyricBox.hidden ? @"hidden" : @"on", gTrackTitle ?: @"—", gTrackArtist ?: @"—",
-                   MapleCurrentPosition(), gLyricSource ?: @"—", (unsigned long)gLines.count];
+    NSString *bgInfo = gBackgroundImage
+        ? [NSString stringWithFormat:@"img %.0fx%.0f", gBackgroundImage.size.width, gBackgroundImage.size.height]
+        : @"img no";
+
+    gDebug.text = [NSString stringWithFormat:@"MapleMod v0.2 %@\n%@ - %@\npos %.1f src %@ lines %lu\n%@",
+                   gLyricBox.hidden ? @"hidden" : @"on", gTrackTitle ?: @"-", gTrackArtist ?: @"-",
+                   MapleCurrentPosition(), gLyricSource ?: @"-", (unsigned long)gLines.count, bgInfo];
 #endif
 }
 
