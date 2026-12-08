@@ -1,0 +1,60 @@
+name: iOS tweak
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ios-tweak/**"
+      - ".github/workflows/ios-tweak.yml"
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Build dylib
+        run: |
+          set -o pipefail
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          mkdir -p ios-tweak/out
+          xcrun --sdk iphoneos clang \
+            -arch arm64 \
+            -miphoneos-version-min=16.0 \
+            -isysroot "$SDK" \
+            -dynamiclib \
+            -fobjc-arc \
+            -O2 \
+            -Wall \
+            -framework UIKit \
+            -framework Foundation \
+            -framework MediaPlayer \
+            -framework QuartzCore \
+            -framework CoreGraphics \
+            -install_name @executable_path/Frameworks/MapleTweak.dylib \
+            ios-tweak/MapleTweak.m \
+            -o ios-tweak/out/MapleTweak.dylib 2>&1 | tee ios-tweak/out/build.log
+          ls -la ios-tweak/out
+          file ios-tweak/out/MapleTweak.dylib || true
+
+      - name: Sign (ad-hoc)
+        run: |
+          codesign --force --sign - ios-tweak/out/MapleTweak.dylib || true
+          codesign -dv ios-tweak/out/MapleTweak.dylib || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MapleTweak
+          path: |
+            ios-tweak/out/MapleTweak.dylib
+            ios-tweak/out/build.log
+          if-no-files-found: error
+
+      - name: Show build log on failure
+        if: failure()
+        run: cat ios-tweak/out/build.log || true
