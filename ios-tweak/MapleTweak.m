@@ -19,8 +19,14 @@ static UIView *gShade;
 static UIView *gLyricBox;
 static UILabel *gLyricBase;
 static UILabel *gLyricFill;
+static UILabel *gNextLine;
 static UIView *gFillMask;
 static UILabel *gDebug;
+
+static UIColor *gAccentColor;
+static UIView *gAurora;
+static NSMutableArray<CAGradientLayer *> *gAuroraBlobs;
+static CAEmitterLayer *gEmitter;
 
 static NSString *gTrackTitle;
 static NSString *gTrackArtist;
@@ -277,6 +283,15 @@ static UIView *MapleLyricsContainer(void) {
         gLyricFill.minimumScaleFactor = 0.6;
         [gLyricBox addSubview:gLyricFill];
 
+        gNextLine = [[UILabel alloc] initWithFrame:CGRectZero];
+        gNextLine.numberOfLines = 1;
+        gNextLine.textAlignment = NSTextAlignmentCenter;
+        gNextLine.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
+        gNextLine.textColor = [UIColor colorWithWhite:1.0 alpha:0.32];
+        gNextLine.adjustsFontSizeToFitWidth = YES;
+        gNextLine.minimumScaleFactor = 0.7;
+        [gLyricBox addSubview:gNextLine];
+
         gFillMask = [[UIView alloc] initWithFrame:CGRectZero];
         gFillMask.backgroundColor = UIColor.whiteColor;
         gLyricFill.maskView = gFillMask;
@@ -294,6 +309,162 @@ static UIImage *MapleLoadBackground(void) {
         }
     }
     return nil;
+}
+
+static UIColor *MapleDefaultAccent(void) {
+    return [UIColor colorWithRed:1.0 green:0.86 blue:0.30 alpha:1.0];
+}
+
+static UIImage *MapleArtworkImage(void) {
+    MPMediaItemArtwork *artwork = MPNowPlayingInfoCenter.defaultCenter.nowPlayingInfo[MPMediaItemPropertyArtwork];
+    if (!artwork) return nil;
+    return [artwork imageWithSize:CGSizeMake(96, 96)];
+}
+
+static UIColor *MapleAccentFromImage(UIImage *image) {
+    if (!image.CGImage) return MapleDefaultAccent();
+
+    unsigned char pixel[4] = {0, 0, 0, 255};
+    CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+    CGContextRef ctx = CGBitmapContextCreate(pixel, 1, 1, 8, 4, space, kCGImageAlphaPremultipliedLast);
+    CGColorSpaceRelease(space);
+    if (!ctx) return MapleDefaultAccent();
+
+    CGContextDrawImage(ctx, CGRectMake(0, 0, 1, 1), image.CGImage);
+    CGContextRelease(ctx);
+
+    UIColor *average = [UIColor colorWithRed:pixel[0] / 255.0 green:pixel[1] / 255.0 blue:pixel[2] / 255.0 alpha:1.0];
+    CGFloat h, s, b, a;
+    if (![average getHue:&h saturation:&s brightness:&b alpha:&a]) return MapleDefaultAccent();
+
+    return [UIColor colorWithHue:h saturation:MIN(1.0, s * 1.4 + 0.25) brightness:MAX(0.72, b) alpha:1.0];
+}
+
+static UIColor *MapleShiftedColor(UIColor *color, CGFloat hueShift) {
+    CGFloat h, s, b, a;
+    if (![color getHue:&h saturation:&s brightness:&b alpha:&a]) return color;
+    h = fmod(h + hueShift, 1.0);
+    return [UIColor colorWithHue:h saturation:s brightness:b alpha:0.55];
+}
+
+static UIImage *MapleParticleImage(void) {
+    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(16, 16)];
+    return [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        CGContextRef ctx = context.CGContext;
+        CGContextSetFillColorWithColor(ctx, UIColor.whiteColor.CGColor);
+        CGContextFillEllipseInRect(ctx, CGRectMake(4, 4, 8, 8));
+    }];
+}
+
+static void MapleApplyAccent(void) {
+    UIColor *accent = gAccentColor ?: MapleDefaultAccent();
+
+    if (gLyricFill) {
+        gLyricFill.textColor = accent;
+        gLyricFill.layer.shadowColor = accent.CGColor;
+        gLyricFill.layer.shadowRadius = 14;
+        gLyricFill.layer.shadowOpacity = 0.65;
+        gLyricFill.layer.shadowOffset = CGSizeZero;
+    }
+
+    if (gAuroraBlobs.count > 0) {
+        NSArray<UIColor *> *colors = @[
+            MapleShiftedColor(accent, 0.0),
+            MapleShiftedColor(accent, 0.36),
+            MapleShiftedColor(accent, 0.68),
+        ];
+        for (NSInteger i = 0; i < (NSInteger)gAuroraBlobs.count; i++) {
+            CAGradientLayer *blob = gAuroraBlobs[i];
+            UIColor *color = colors[i % colors.count];
+            blob.colors = @[(id)color.CGColor, (id)[UIColor colorWithWhite:0.0 alpha:0.0].CGColor];
+        }
+    }
+
+    if (gEmitter) {
+        gEmitter.emitterCells.firstObject.color = accent.CGColor;
+        gEmitter.emitterCells.firstObject.colorBlendFactor = 1.0;
+    }
+}
+
+static void MapleBuildAurora(void) {
+    if (gAuroraBlobs.count > 0) return;
+
+    gAuroraBlobs = [NSMutableArray array];
+    for (NSInteger i = 0; i < 3; i++) {
+        CAGradientLayer *blob = [CAGradientLayer layer];
+        blob.type = kCAGradientLayerRadial;
+        blob.startPoint = CGPointMake(0.5, 0.5);
+        blob.endPoint = CGPointMake(1.0, 1.0);
+        blob.locations = @[@0.0, @1.0];
+        [gAurora.layer addSublayer:blob];
+        [gAuroraBlobs addObject:blob];
+    }
+}
+
+static void MapleLayoutAurora(CGSize size) {
+    if (gAuroraBlobs.count == 0) return;
+
+    NSArray<NSValue *> *centers = @[
+        [NSValue valueWithCGPoint:CGPointMake(size.width * 0.25, size.height * 0.28)],
+        [NSValue valueWithCGPoint:CGPointMake(size.width * 0.78, size.height * 0.46)],
+        [NSValue valueWithCGPoint:CGPointMake(size.width * 0.48, size.height * 0.78)],
+    ];
+
+    CGFloat sizes[3] = {size.width * 1.05, size.width * 0.95, size.width * 1.15};
+    NSTimeInterval durations[3] = {22, 28, 34};
+
+    for (NSInteger i = 0; i < (NSInteger)gAuroraBlobs.count; i++) {
+        CAGradientLayer *blob = gAuroraBlobs[i];
+        CGPoint center = [centers[i % centers.count] CGPointValue];
+        CGFloat blobSize = sizes[i];
+
+        blob.bounds = CGRectMake(0, 0, blobSize, blobSize);
+        blob.position = center;
+        blob.cornerRadius = blobSize / 2;
+
+        if (blob.animationKeys.count == 0) {
+            CABasicAnimation *drift = [CABasicAnimation animationWithKeyPath:@"position"];
+            drift.fromValue = [NSValue valueWithCGPoint:center];
+            drift.toValue = [NSValue valueWithCGPoint:CGPointMake(center.x + 50, center.y + 40)];
+            drift.duration = durations[i];
+            drift.autoreverses = YES;
+            drift.repeatCount = HUGE_VALF;
+            drift.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+            [blob addAnimation:drift forKey:@"maple-drift"];
+
+            CABasicAnimation *pulse = [CABasicAnimation animationWithKeyPath:@"transform.scale"];
+            pulse.fromValue = @0.9;
+            pulse.toValue = @1.15;
+            pulse.duration = durations[i] * 0.7;
+            pulse.autoreverses = YES;
+            pulse.repeatCount = HUGE_VALF;
+            pulse.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+            [blob addAnimation:pulse forKey:@"maple-pulse"];
+        }
+    }
+}
+
+static void MapleSetupParticles(void) {
+    if (gEmitter) return;
+
+    gEmitter = [CAEmitterLayer layer];
+    gEmitter.emitterShape = kCAEmitterLayerRectangle;
+    gEmitter.renderMode = kCAEmitterLayerAdditive;
+    gEmitter.birthRate = 1.0;
+
+    CAEmitterCell *cell = [CAEmitterCell emitterCell];
+    cell.contents = (id)MapleParticleImage().CGImage;
+    cell.birthRate = 3.0;
+    cell.lifetime = 18.0;
+    cell.velocity = 9.0;
+    cell.velocityRange = 6.0;
+    cell.scale = 0.03;
+    cell.scaleRange = 0.02;
+    cell.alphaSpeed = -0.035;
+    cell.yAcceleration = 2.0;
+    cell.spin = 0.5;
+    cell.spinRange = 1.0;
+    gEmitter.emitterCells = @[cell];
 }
 
 static void MapleLayout(UIWindow *window) {
@@ -360,9 +531,10 @@ static void MapleLayout(UIWindow *window) {
 
     CGFloat width = window.bounds.size.width - 32;
     CGFloat bottom = MAX(window.safeAreaInsets.bottom, 20) + 88;
-    box.frame = CGRectMake(16, window.bounds.size.height - bottom - 78, width, 78);
-    gLyricBase.frame = box.bounds;
-    gLyricFill.frame = box.bounds;
+    box.frame = CGRectMake(16, window.bounds.size.height - bottom - 100, width, 100);
+    gLyricBase.frame = CGRectMake(0, 0, width, 72);
+    gLyricFill.frame = gLyricBase.frame;
+    gNextLine.frame = CGRectMake(0, 74, width, 20);
 
     if (gBackgroundImage) {
         if (!gVeil) {
@@ -376,6 +548,23 @@ static void MapleLayout(UIWindow *window) {
         if (gVeil.superview != window) [window insertSubview:gVeil belowSubview:box];
         gVeil.frame = window.bounds;
     }
+
+    if (!gAurora) {
+        gAurora = [[UIView alloc] initWithFrame:window.bounds];
+        gAurora.userInteractionEnabled = NO;
+        gAurora.layer.masksToBounds = YES;
+        MapleBuildAurora();
+    }
+    if (gAurora.superview != window) [window insertSubview:gAurora belowSubview:box];
+    gAurora.frame = window.bounds;
+    gAurora.alpha = 0.45;
+    MapleLayoutAurora(window.bounds.size);
+
+    MapleSetupParticles();
+    if (gEmitter.superlayer != gAurora.layer) [gAurora.layer addSublayer:gEmitter];
+    gEmitter.frame = gAurora.bounds;
+    gEmitter.emitterPosition = CGPointMake(window.bounds.size.width / 2, window.bounds.size.height * 0.45);
+    gEmitter.emitterSize = CGSizeMake(window.bounds.size.width, 10);
 
     if (!gDebug) {
         gDebug = [[UILabel alloc] initWithFrame:CGRectZero];
@@ -391,6 +580,8 @@ static void MapleLayout(UIWindow *window) {
 #if !MAPLE_DEBUG
     gDebug.hidden = YES;
 #endif
+
+    MapleApplyAccent();
 }
 
 static void MapleClearOpaqueContainers(UIView *view, CGSize screen, NSInteger depth) {
@@ -474,8 +665,8 @@ static NSTimeInterval MapleCurrentPosition(void) {
     return gBasePosition + (CACurrentMediaTime() - gBaseTime) * gRate;
 }
 
-static NSString *MapleCurrentLineText(void) {
-    if (gLines.count == 0) return nil;
+static NSInteger MapleLineIndex(void) {
+    if (gLines.count == 0) return -1;
 
     NSTimeInterval pos = MapleCurrentPosition() * 1000.0;
     NSInteger index = 0;
@@ -483,19 +674,20 @@ static NSString *MapleCurrentLineText(void) {
         if ([gLines[i][@"t"] doubleValue] <= pos) index = i;
         else break;
     }
+    return index;
+}
+
+static NSString *MapleCurrentLineText(void) {
+    NSInteger index = MapleLineIndex();
+    if (index < 0) return nil;
     return gLines[index][@"s"];
 }
 
 static double MapleLineProgress(void) {
-    if (gLines.count == 0) return 0;
+    NSInteger index = MapleLineIndex();
+    if (index < 0) return 0;
 
     NSTimeInterval pos = MapleCurrentPosition() * 1000.0;
-    NSInteger index = 0;
-    for (NSInteger i = 0; i < (NSInteger)gLines.count; i++) {
-        if ([gLines[i][@"t"] doubleValue] <= pos) index = i;
-        else break;
-    }
-
     double start = [gLines[index][@"t"] doubleValue];
     double end = index + 1 < (NSInteger)gLines.count ? [gLines[index + 1][@"t"] doubleValue] : start + 6000;
     double ratio = (pos - start) / MAX(1.0, end - start);
@@ -619,8 +811,19 @@ static void MapleTick(void) {
         } else {
             MapleFetchLrclib(title, artist);
         }
+
+        UIImage *artwork = MapleArtworkImage();
+        gAccentColor = artwork ? MapleAccentFromImage(artwork) : MapleDefaultAccent();
+        MapleApplyAccent();
     } else if (fabs(elapsed - gLastElapsed) > 0.05) {
         MapleResetTimeline(elapsed, rate);
+    }
+
+    NSInteger currentIndex = MapleLineIndex();
+    if (currentIndex >= 0 && currentIndex + 1 < (NSInteger)gLines.count) {
+        gNextLine.text = gLines[currentIndex + 1][@"s"];
+    } else {
+        gNextLine.text = @"";
     }
 
     NSString *line = MapleCurrentLineText();
@@ -647,9 +850,13 @@ static void MapleTick(void) {
         ? [NSString stringWithFormat:@"img %.0fx%.0f", gBackgroundImage.size.width, gBackgroundImage.size.height]
         : @"img no";
 
-    gDebug.text = [NSString stringWithFormat:@"MapleMod v0.2 %@\n%@ - %@\npos %.1f src %@ lines %lu\n%@",
+    CGFloat ar = 1.0, ag = 0.86, ab = 0.30, aa = 1.0;
+    [(gAccentColor ?: MapleDefaultAccent()) getRed:&ar green:&ag blue:&ab alpha:&aa];
+    NSString *accent = [NSString stringWithFormat:@"#%02X%02X%02X", (int)(ar * 255), (int)(ag * 255), (int)(ab * 255)];
+
+    gDebug.text = [NSString stringWithFormat:@"MapleMod v0.3 %@\n%@ - %@\npos %.1f src %@ lines %lu\n%@ accent %@",
                    gLyricBox.hidden ? @"hidden" : @"on", gTrackTitle ?: @"-", gTrackArtist ?: @"-",
-                   MapleCurrentPosition(), gLyricSource ?: @"-", (unsigned long)gLines.count, bgInfo];
+                   MapleCurrentPosition(), gLyricSource ?: @"-", (unsigned long)gLines.count, bgInfo, accent];
 #endif
 }
 
