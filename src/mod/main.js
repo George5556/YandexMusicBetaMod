@@ -310,3 +310,33 @@ async function decryptYandexAudio(encryptedData, secretKey) {
 
 // Discord RPC (из-за того, что main.js не бандлится а просто добавляется в оригинальный index.js, все импорты приходится делать вручную. Строчка ниже просто заменится на содержимое файла src\mod\features\utils\discordRPC.js)
 mod_require("discordRPC");
+
+// Автообновление через GitHub Releases
+(() => {
+  try {
+    const { autoUpdater } = require("electron-updater");
+    const log = (...args) => console.log("[auto-update]", ...args);
+
+    autoUpdater.autoDownload = true;
+    autoUpdater.autoInstallOnAppQuit = true;
+    autoUpdater.setFeedURL({
+      provider: "github",
+      owner: "George5556",
+      repo: "YandexMusicBetaMod",
+    });
+
+    autoUpdater.on("error", (error) => log("error", error?.message || error));
+    autoUpdater.on("update-available", (info) => log("available", info.version));
+    autoUpdater.on("update-not-available", () => log("up to date"));
+    autoUpdater.on("update-downloaded", (info) => {
+      log("downloaded", info.version);
+      setTimeout(() => autoUpdater.quitAndInstall(true, true), 5000);
+    });
+
+    const check = () => autoUpdater.checkForUpdates().catch((error) => log("check failed", error?.message || error));
+    setTimeout(check, 15000);
+    setInterval(check, 6 * 60 * 60 * 1000);
+  } catch (error) {
+    console.log("[auto-update] disabled", error?.message || error);
+  }
+})();
