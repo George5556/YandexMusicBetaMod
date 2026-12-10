@@ -22,7 +22,8 @@ import { toast } from "sonner";
 
 import { Image as ImageIcon, Info, KeyRound, Sparkles, Trash2, Upload } from "lucide-react";
 
-import { SEASON_KEYS, SEASON_LABELS, checkSeasonCode, type SeasonMode } from "~/mod/features/seasons/secret";
+import { SEASON_KEYS, SEASON_LABELS, type SeasonMode } from "~/mod/features/seasons/secret";
+import { THEME_KEYS, THEME_LABELS, resolveSecret, type ThemeId } from "~/mod/features/themes/secret-codes";
 
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const MAX_DIMENSION = 2560;
@@ -103,6 +104,8 @@ export function Backgrounds() {
   const [secretInput, setSecretInput] = useState("");
   const [secretError, setSecretError] = useState(false);
   const [checkingSecret, setCheckingSecret] = useState(false);
+  const [unlockedThemes, setUnlockedThemes] = useState<string[]>([]);
+  const [activeTheme, setActiveTheme] = useState<string>("default");
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -122,6 +125,8 @@ export function Backgrounds() {
         savedSeasonsUnlocked,
         savedSeasonsEnabled,
         savedSeasonMode,
+        savedThemesUnlocked,
+        savedThemeActive,
       ] = await Promise.all([
         window.yandexMusicMod.getStorageValue(BACKGROUND_SETTINGS_KEYS.enabled),
         window.yandexMusicMod.getStorageValue(BACKGROUND_SETTINGS_KEYS.blur),
@@ -136,6 +141,8 @@ export function Backgrounds() {
         window.yandexMusicMod.getStorageValue(SEASON_KEYS.unlocked),
         window.yandexMusicMod.getStorageValue(SEASON_KEYS.enabled),
         window.yandexMusicMod.getStorageValue(SEASON_KEYS.mode),
+        window.yandexMusicMod.getStorageValue(THEME_KEYS.unlocked),
+        window.yandexMusicMod.getStorageValue(THEME_KEYS.active),
       ]);
 
       setEnabled(savedEnabled === true);
@@ -162,6 +169,11 @@ export function Backgrounds() {
         setSeasonMode(savedSeasonMode);
       }
 
+      if (Array.isArray(savedThemesUnlocked)) {
+        setUnlockedThemes(savedThemesUnlocked.filter((item): item is string => typeof item === "string"));
+      }
+      if (typeof savedThemeActive === "string") setActiveTheme(savedThemeActive);
+
       setPreview(image?.dataUrl ?? null);
       setFileName(image?.name ?? null);
     })();
@@ -173,21 +185,33 @@ export function Backgrounds() {
 
   const handleUnlockSeasons = async () => {
     setCheckingSecret(true);
-    const valid = await checkSeasonCode(secretInput);
+    const result = await resolveSecret(secretInput);
     setCheckingSecret(false);
 
-    if (!valid) {
+    if (!result) {
       setSecretError(true);
       return;
     }
 
     setSecretError(false);
     setSecretInput("");
-    setSeasonsUnlocked(true);
-    setSeasonsEnabled(true);
-    persist(SEASON_KEYS.unlocked, true);
-    persist(SEASON_KEYS.enabled, true);
-    toast.success("Сезонные частицы открыты");
+
+    if (result.type === "season") {
+      setSeasonsUnlocked(true);
+      setSeasonsEnabled(true);
+      persist(SEASON_KEYS.unlocked, true);
+      persist(SEASON_KEYS.enabled, true);
+      toast.success("Сезонные частицы открыты");
+      return;
+    }
+
+    const theme = result.theme as ThemeId;
+    const next = Array.from(new Set([...unlockedThemes, theme]));
+    setUnlockedThemes(next);
+    setActiveTheme(theme);
+    persist(THEME_KEYS.unlocked, next);
+    persist(THEME_KEYS.active, theme);
+    toast.success(`Тема «${THEME_LABELS[theme]}» открыта`);
   };
 
   const handleToggle = (value: boolean) => {
@@ -472,31 +496,29 @@ export function Backgrounds() {
             Секретный раздел
           </div>
 
-          {!seasonsUnlocked ? (
-            <>
-              <p className="text-muted-foreground text-xs">
-                Введите код, чтобы открыть сезонные частицы. Код можно получить на сайте проекта.
-              </p>
-              <div className="flex gap-2">
-                <Input
-                  value={secretInput}
-                  onChange={(event) => {
-                    setSecretInput(event.target.value);
-                    setSecretError(false);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") void handleUnlockSeasons();
-                  }}
-                  placeholder="Секретный код"
-                  className="flex-1"
-                />
-                <Button size="sm" onClick={() => void handleUnlockSeasons()} disabled={checkingSecret}>
-                  Открыть
-                </Button>
-              </div>
-              {secretError && <span className="text-destructive text-xs">Неверный код</span>}
-            </>
-          ) : (
+          <p className="text-muted-foreground text-xs">
+            Введите код. Коды открывают сезонные частицы и темы оформления.
+          </p>
+          <div className="flex gap-2">
+            <Input
+              value={secretInput}
+              onChange={(event) => {
+                setSecretInput(event.target.value);
+                setSecretError(false);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") void handleUnlockSeasons();
+              }}
+              placeholder="Секретный код"
+              className="flex-1"
+            />
+            <Button size="sm" onClick={() => void handleUnlockSeasons()} disabled={checkingSecret}>
+              Открыть
+            </Button>
+          </div>
+          {secretError && <span className="text-destructive text-xs">Неверный код</span>}
+
+          {seasonsUnlocked && (
             <>
               <div className="flex items-center gap-3">
                 <Switch
@@ -534,6 +556,31 @@ export function Backgrounds() {
                 </Select>
               </div>
             </>
+          )}
+
+          {unlockedThemes.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <Label>Тема оформления</Label>
+              <Select
+                value={activeTheme}
+                onValueChange={(value) => {
+                  setActiveTheme(value);
+                  persist(THEME_KEYS.active, value === "default" ? "" : value);
+                }}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="default">По умолчанию</SelectItem>
+                  {unlockedThemes.map((theme) => (
+                    <SelectItem key={theme} value={theme}>
+                      {THEME_LABELS[theme as ThemeId] ?? theme}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           )}
         </div>
       </div>
