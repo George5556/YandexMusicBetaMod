@@ -22,7 +22,6 @@ import { ScaleChanger } from "@ui/components/scale-changer";
 import { CustomThemes } from "@ui/components/custom-themes";
 import { Lyrics } from "@ui/components/lyrics";
 import { Backgrounds } from "@ui/components/backgrounds";
-import { NewYearSnowfall, NewYearSnowfallAnimation } from "@ui/components/snowfall-animation";
 import { SeasonalParticles } from "@ui/components/seasonal-particles";
 import { ThemeLayer } from "@ui/components/theme-layer";
 
@@ -128,7 +127,6 @@ export default function App() {
         <Toaster position="bottom-right" />
       </SheetTrigger>
 
-      <NewYearSnowfallAnimation />
       <SeasonalParticles />
       <ThemeLayer />
     </>
@@ -225,7 +223,6 @@ export default function App() {
               )}
 
             <Downloader />
-            <NewYearSnowfall />
             <DiscordRPC />
             <AutoLiker />
             <Lyrics />
