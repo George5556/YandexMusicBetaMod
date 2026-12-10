@@ -23,6 +23,7 @@ import { CustomThemes } from "@ui/components/custom-themes";
 import { Lyrics } from "@ui/components/lyrics";
 import { Backgrounds } from "@ui/components/backgrounds";
 import { NewYearSnowfall, NewYearSnowfallAnimation } from "@ui/components/snowfall-animation";
+import { SeasonalParticles } from "@ui/components/seasonal-particles";
 
 import { Button } from "./components/ui/button";
 
@@ -127,6 +128,7 @@ export default function App() {
       </SheetTrigger>
 
       <NewYearSnowfallAnimation />
+      <SeasonalParticles />
     </>
   );
 

@@ -16,10 +16,13 @@ import { If } from "@ui/components/ui/if";
 import { Alert } from "@ui/components/ui/alert";
 import { Slider } from "@ui/components/ui/slider";
 import { Separator } from "@ui/components/ui/separator";
+import { Input } from "@ui/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@ui/components/ui/select";
 import { toast } from "sonner";
 
-import { Image as ImageIcon, Info, Sparkles, Trash2, Upload } from "lucide-react";
+import { Image as ImageIcon, Info, KeyRound, Sparkles, Trash2, Upload } from "lucide-react";
+
+import { SEASON_KEYS, SEASON_LABELS, checkSeasonCode, type SeasonMode } from "~/mod/features/seasons/secret";
 
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const MAX_DIMENSION = 2560;
@@ -94,6 +97,13 @@ export function Backgrounds() {
   const [wallpaperOpacity, setWallpaperOpacity] = useState<number>(LIVE_VISUALS_LIMITS.wallpaperOpacity.fallback);
   const [livingCover, setLivingCover] = useState(true);
 
+  const [seasonsUnlocked, setSeasonsUnlocked] = useState(false);
+  const [seasonsEnabled, setSeasonsEnabled] = useState(false);
+  const [seasonMode, setSeasonMode] = useState<SeasonMode>("auto");
+  const [secretInput, setSecretInput] = useState("");
+  const [secretError, setSecretError] = useState(false);
+  const [checkingSecret, setCheckingSecret] = useState(false);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -109,6 +119,9 @@ export function Backgrounds() {
         savedWallpaper,
         savedWallpaperOpacity,
         savedLivingCover,
+        savedSeasonsUnlocked,
+        savedSeasonsEnabled,
+        savedSeasonMode,
       ] = await Promise.all([
         window.yandexMusicMod.getStorageValue(BACKGROUND_SETTINGS_KEYS.enabled),
         window.yandexMusicMod.getStorageValue(BACKGROUND_SETTINGS_KEYS.blur),
@@ -120,6 +133,9 @@ export function Backgrounds() {
         window.yandexMusicMod.getStorageValue(LIVE_VISUALS_KEYS.wallpaper),
         window.yandexMusicMod.getStorageValue(LIVE_VISUALS_KEYS.wallpaperOpacity),
         window.yandexMusicMod.getStorageValue(LIVE_VISUALS_KEYS.livingCover),
+        window.yandexMusicMod.getStorageValue(SEASON_KEYS.unlocked),
+        window.yandexMusicMod.getStorageValue(SEASON_KEYS.enabled),
+        window.yandexMusicMod.getStorageValue(SEASON_KEYS.mode),
       ]);
 
       setEnabled(savedEnabled === true);
@@ -134,6 +150,17 @@ export function Backgrounds() {
       if (typeof savedWallpaper === "boolean") setWallpaper(savedWallpaper);
       if (typeof savedWallpaperOpacity === "number") setWallpaperOpacity(savedWallpaperOpacity);
       if (typeof savedLivingCover === "boolean") setLivingCover(savedLivingCover);
+      if (typeof savedSeasonsUnlocked === "boolean") setSeasonsUnlocked(savedSeasonsUnlocked);
+      if (typeof savedSeasonsEnabled === "boolean") setSeasonsEnabled(savedSeasonsEnabled);
+      if (
+        savedSeasonMode === "auto" ||
+        savedSeasonMode === "spring" ||
+        savedSeasonMode === "summer" ||
+        savedSeasonMode === "autumn" ||
+        savedSeasonMode === "winter"
+      ) {
+        setSeasonMode(savedSeasonMode);
+      }
 
       setPreview(image?.dataUrl ?? null);
       setFileName(image?.name ?? null);
@@ -142,6 +169,25 @@ export function Backgrounds() {
 
   const persist = (key: string, value: unknown) => {
     window.yandexMusicMod.setStorageValue(key, value);
+  };
+
+  const handleUnlockSeasons = async () => {
+    setCheckingSecret(true);
+    const valid = await checkSeasonCode(secretInput);
+    setCheckingSecret(false);
+
+    if (!valid) {
+      setSecretError(true);
+      return;
+    }
+
+    setSecretError(false);
+    setSecretInput("");
+    setSeasonsUnlocked(true);
+    setSeasonsEnabled(true);
+    persist(SEASON_KEYS.unlocked, true);
+    persist(SEASON_KEYS.enabled, true);
+    toast.success("Сезонные частицы открыты");
   };
 
   const handleToggle = (value: boolean) => {
@@ -419,6 +465,77 @@ export function Backgrounds() {
             </Select>
           </div>
         </If>
+
+        <div className="flex flex-col gap-3 rounded-lg border border-dashed border-border/70 p-3">
+          <div className="flex items-center gap-2 text-sm font-medium">
+            <KeyRound className="h-4 w-4" />
+            Секретный раздел
+          </div>
+
+          {!seasonsUnlocked ? (
+            <>
+              <p className="text-muted-foreground text-xs">
+                Введите код, чтобы открыть сезонные частицы. Код можно получить на сайте проекта.
+              </p>
+              <div className="flex gap-2">
+                <Input
+                  value={secretInput}
+                  onChange={(event) => {
+                    setSecretInput(event.target.value);
+                    setSecretError(false);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") void handleUnlockSeasons();
+                  }}
+                  placeholder="Секретный код"
+                  className="flex-1"
+                />
+                <Button size="sm" onClick={() => void handleUnlockSeasons()} disabled={checkingSecret}>
+                  Открыть
+                </Button>
+              </div>
+              {secretError && <span className="text-destructive text-xs">Неверный код</span>}
+            </>
+          ) : (
+            <>
+              <div className="flex items-center gap-3">
+                <Switch
+                  id="seasons-toggle"
+                  checked={seasonsEnabled}
+                  onCheckedChange={(value) => {
+                    setSeasonsEnabled(value);
+                    persist(SEASON_KEYS.enabled, value);
+                  }}
+                />
+                <Label htmlFor="seasons-toggle" className="cursor-pointer">
+                  Сезонные частицы
+                </Label>
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <Label>Сезон</Label>
+                <Select
+                  value={seasonMode}
+                  onValueChange={(value) => {
+                    setSeasonMode(value as SeasonMode);
+                    persist(SEASON_KEYS.mode, value);
+                  }}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(Object.keys(SEASON_LABELS) as SeasonMode[]).map((key) => (
+                      <SelectItem key={key} value={key}>
+                        {SEASON_LABELS[key]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </>
+          )}
+        </div>
       </div>
     </ExpandableCard>
   );
