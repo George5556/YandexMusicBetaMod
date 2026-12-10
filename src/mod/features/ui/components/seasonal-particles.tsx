@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import Snowfall from "react-snowfall";
 
@@ -8,7 +8,7 @@ type ResolvedSeason = Exclude<SeasonMode, "auto">;
 
 interface SeasonConfig {
   color?: string;
-  image?: string;
+  particle?: "petal" | "leaf" | "firefly";
   count: number;
   radius: [number, number];
   speed: [number, number];
@@ -18,20 +18,66 @@ interface SeasonConfig {
   enable3DRotation?: boolean;
 }
 
-const svgUrl = (inner: string) =>
-  `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">${inner}</svg>`,
-  )}`;
+function makePetal(): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.width = 32;
+  canvas.height = 32;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return canvas;
 
-const PETAL = svgUrl(
-  '<ellipse cx="12" cy="12" rx="8" ry="4" fill="#ff9ec7" transform="rotate(-25 12 12)"/><ellipse cx="12" cy="12" rx="4" ry="2" fill="#ffc4dd" opacity="0.7"/>',
-);
-const LEAF = svgUrl(
-  '<path d="M12 2c6 4 6 14 0 20-6-6-6-16 0-20Z" fill="#e07a2f"/><path d="M12 5v14" stroke="#a34d12" stroke-width="1" opacity="0.8"/>',
-);
-const FIREFLY = svgUrl(
-  '<circle cx="12" cy="12" r="9" fill="#ffe37a" opacity="0.22"/><circle cx="12" cy="12" r="4" fill="#ffef9f"/>',
-);
+  ctx.translate(16, 16);
+  ctx.rotate(-0.45);
+  const gradient = ctx.createLinearGradient(-12, 0, 12, 0);
+  gradient.addColorStop(0, "#ff9ec7");
+  gradient.addColorStop(1, "#ffd3e6");
+  ctx.fillStyle = gradient;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 12, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  return canvas;
+}
+
+function makeLeaf(): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.width = 32;
+  canvas.height = 32;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return canvas;
+
+  ctx.translate(16, 16);
+  const gradient = ctx.createLinearGradient(0, -14, 0, 14);
+  gradient.addColorStop(0, "#f0a050");
+  gradient.addColorStop(1, "#c05a18");
+  ctx.fillStyle = gradient;
+  ctx.beginPath();
+  ctx.moveTo(0, -14);
+  ctx.bezierCurveTo(10, -8, 10, 8, 0, 14);
+  ctx.bezierCurveTo(-10, 8, -10, -8, 0, -14);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(120, 60, 20, 0.8)";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(0, -11);
+  ctx.lineTo(0, 11);
+  ctx.stroke();
+  return canvas;
+}
+
+function makeFirefly(): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.width = 32;
+  canvas.height = 32;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return canvas;
+
+  const glow = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+  glow.addColorStop(0, "rgba(255, 245, 160, 1)");
+  glow.addColorStop(0.35, "rgba(255, 227, 122, 0.75)");
+  glow.addColorStop(1, "rgba(255, 227, 122, 0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, 32, 32);
+  return canvas;
+}
 
 const CONFIG: Record<ResolvedSeason, SeasonConfig> = {
   winter: {
@@ -43,40 +89,45 @@ const CONFIG: Record<ResolvedSeason, SeasonConfig> = {
     opacity: [0.25, 0.6],
   },
   spring: {
-    image: PETAL,
+    particle: "petal",
     count: 26,
     radius: [4, 8],
     speed: [0.4, 1.4],
     wind: [0.4, 2],
-    opacity: [0.5, 0.9],
+    opacity: [0.55, 0.95],
     rotationSpeed: [-2, 2],
     enable3DRotation: true,
   },
   summer: {
-    image: FIREFLY,
+    particle: "firefly",
     count: 20,
     radius: [3, 6],
     speed: [0.05, 0.4],
     wind: [-0.5, 0.5],
-    opacity: [0.35, 0.85],
+    opacity: [0.4, 0.9],
   },
   autumn: {
-    image: LEAF,
+    particle: "leaf",
     count: 24,
     radius: [4, 9],
     speed: [0.5, 1.6],
     wind: [-1.4, 0.6],
-    opacity: [0.5, 0.95],
+    opacity: [0.55, 0.95],
     rotationSpeed: [-3, 3],
     enable3DRotation: true,
   },
 };
 
+const PARTICLES = {
+  petal: makePetal,
+  leaf: makeLeaf,
+  firefly: makeFirefly,
+} as const;
+
 export function SeasonalParticles() {
   const [unlocked, setUnlocked] = useState(false);
   const [enabled, setEnabled] = useState(false);
   const [mode, setMode] = useState<SeasonMode>("auto");
-  const [images, setImages] = useState<HTMLImageElement[] | undefined>(undefined);
 
   useEffect(() => {
     (async () => {
@@ -103,23 +154,10 @@ export function SeasonalParticles() {
   const season: ResolvedSeason = mode === "auto" ? currentSeason() : mode;
   const config = CONFIG[season];
 
-  useEffect(() => {
-    if (!config.image) {
-      setImages(undefined);
-      return;
-    }
-
-    let cancelled = false;
-    const image = new Image();
-    image.onload = () => {
-      if (!cancelled) setImages([image]);
-    };
-    image.src = config.image;
-
-    return () => {
-      cancelled = true;
-    };
-  }, [config.image]);
+  const images = useMemo(() => {
+    if (!config.particle) return undefined;
+    return [PARTICLES[config.particle]()];
+  }, [config.particle]);
 
   if (!unlocked || !enabled) return null;
 
