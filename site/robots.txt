@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://george5556.github.io/MASTER_Yandex/sitemap.xml
