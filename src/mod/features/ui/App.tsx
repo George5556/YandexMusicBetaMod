@@ -24,6 +24,7 @@ import { Lyrics } from "@ui/components/lyrics";
 import { Backgrounds } from "@ui/components/backgrounds";
 import { SeasonalParticles } from "@ui/components/seasonal-particles";
 import { ThemeLayer } from "@ui/components/theme-layer";
+import { EasterEggs } from "@ui/components/easter-eggs";
 
 import { Button } from "./components/ui/button";
 
@@ -129,6 +130,7 @@ export default function App() {
 
       <SeasonalParticles />
       <ThemeLayer />
+      <EasterEggs />
     </>
   );
 

@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Yandex Music Mod — терминал</title>
+    <meta name="description" content="Терминал мода Яндекс Музыки. Найди секретные коды." />
+    <style>
+      :root {
+        --bg: #050805;
+        --fg: #7dffb2;
+        --dim: #2e7d55;
+        --amber: #ffd166;
+        --red: #ff5c7a;
+        --glow: rgba(125, 255, 178, 0.35);
+      }
+
+      * { box-sizing: border-box; }
+
+      html, body {
+        margin: 0;
+        min-height: 100%;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: "JetBrains Mono", "Cascadia Code", "Consolas", monospace;
+      }
+
+      body {
+        min-height: 100dvh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px 16px;
+        overflow: hidden;
+        position: relative;
+      }
+
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background: repeating-linear-gradient(
+          to bottom,
+          rgba(0, 0, 0, 0.32) 0px,
+          rgba(0, 0, 0, 0.32) 1px,
+          transparent 1px,
+          transparent 3px
+        );
+        z-index: 5;
+      }
+
+      body::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.7) 100%);
+        z-index: 4;
+      }
+
+      .screen {
+        width: min(920px, 100%);
+        height: min(640px, 86dvh);
+        border: 1px solid rgba(125, 255, 178, 0.35);
+        border-radius: 14px;
+        padding: 22px 24px;
+        box-shadow:
+          0 0 0 1px rgba(125, 255, 178, 0.08),
+          0 0 60px rgba(125, 255, 178, 0.12),
+          inset 0 0 90px rgba(125, 255, 178, 0.06);
+        display: flex;
+        flex-direction: column;
+        position: relative;
+        z-index: 2;
+        background: rgba(3, 8, 5, 0.86);
+        animation: flicker 9s infinite;
+      }
+
+      @keyframes flicker {
+        0%, 100% { opacity: 1; }
+        92% { opacity: 1; }
+        93% { opacity: 0.96; }
+        94% { opacity: 1; }
+        97% { opacity: 0.98; }
+      }
+
+      .topline {
+        display: flex;
+        justify-content: space-between;
+        color: var(--dim);
+        font-size: 12px;
+        letter-spacing: 0.08em;
+        margin-bottom: 14px;
+        text-transform: uppercase;
+      }
+
+      .log {
+        flex: 1;
+        overflow-y: auto;
+        padding-right: 8px;
+        white-space: pre-wrap;
+        line-height: 1.55;
+        font-size: clamp(13px, 1.5vw, 16px);
+        text-shadow: 0 0 8px var(--glow);
+      }
+
+      .log::-webkit-scrollbar { width: 6px; }
+      .log::-webkit-scrollbar-thumb { background: rgba(125, 255, 178, 0.25); }
+
+      .line { margin: 0 0 6px; }
+      .muted { color: var(--dim); }
+      .accent { color: var(--amber); }
+      .bad { color: var(--red); }
+      .ok { color: #b8ffd9; }
+      .big { font-size: clamp(18px, 2.4vw, 26px); letter-spacing: 0.12em; }
+
+      .inputline {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        border-top: 1px solid rgba(125, 255, 178, 0.2);
+        padding-top: 14px;
+        margin-top: 14px;
+      }
+
+      .prompt { color: var(--amber); }
+
+      input {
+        flex: 1;
+        background: transparent;
+        border: 0;
+        outline: 0;
+        color: var(--fg);
+        font: inherit;
+        font-size: clamp(14px, 1.6vw, 17px);
+        text-shadow: 0 0 8px var(--glow);
+        caret-color: var(--fg);
+      }
+
+      .cursor {
+        width: 9px;
+        height: 18px;
+        background: var(--fg);
+        animation: blink 1s steps(1) infinite;
+        box-shadow: 0 0 10px var(--glow);
+      }
+
+      @keyframes blink { 50% { opacity: 0; } }
+
+      .codes {
+        display: grid;
+        gap: 6px;
+        margin-top: 8px;
+      }
+      .code-card {
+        border: 1px solid rgba(125, 255, 178, 0.25);
+        border-radius: 8px;
+        padding: 8px 10px;
+        color: var(--ok);
+      }
+      .code-card b { color: var(--amber); letter-spacing: 0.2em; }
+
+      @media (max-width: 640px) {
+        .screen { padding: 16px 14px; border-radius: 10px; }
+        .topline { font-size: 10px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="screen" id="screen">
+      <div class="topline">
+        <span>YMM://terminal</span>
+        <span id="clock">--:--</span>
+      </div>
+      <div class="log" id="log" aria-live="polite"></div>
+      <form class="inputline" id="form" autocomplete="off">
+        <span class="prompt">mod@local:~$</span>
+        <input id="command" name="command" inputmode="text" autocapitalize="off" spellcheck="false" aria-label="Команда" />
+        <span class="cursor" aria-hidden></span>
+      </form>
+    </main>
+
+    <script>
+      const CODES = [
+        { code: "0583", title: "Сезонные частицы", hint: "Четыре цифры. Начинается с нуля. Весна, лето, осень, зима." },
+        { code: "1337", title: "Neon Tokyo", hint: "Leetspeak. Элита." },
+        { code: "404", title: "Terminal 1984", hint: "Страница не найдена." },
+        { code: "666", title: "VHS", hint: "Число зверя." },
+        { code: "2077", title: "Glass 2.0", hint: "Год из игры." },
+      ];
+
+      const log = document.getElementById("log");
+      const input = document.getElementById("command");
+      const form = document.getElementById("form");
+      const clock = document.getElementById("clock");
+
+      const found = new Set(JSON.parse(localStorage.getItem("ymm-codes") || "[]"));
+
+      function save() {
+        localStorage.setItem("ymm-codes", JSON.stringify([...found]));
+      }
+
+      function line(text, className = "") {
+        const p = document.createElement("p");
+        p.className = "line " + className;
+        p.innerHTML = text;
+        log.appendChild(p);
+        log.scrollTop = log.scrollHeight;
+        return p;
+      }
+
+      function type(text, className, delay = 18) {
+        return new Promise((resolve) => {
+          const p = line("", className);
+          let index = 0;
+          const timer = setInterval(() => {
+            p.textContent = text.slice(0, index++);
+            log.scrollTop = log.scrollHeight;
+            if (index > text.length) {
+              clearInterval(timer);
+              resolve();
+            }
+          }, delay);
+        });
+      }
+
+      function clockTick() {
+        const now = new Date();
+        clock.textContent = now.toTimeString().slice(0, 5);
+      }
+      clockTick();
+      setInterval(clockTick, 15000);
+
+      async function boot() {
+        await type("YANDEX MUSIC MOD // terminal v1.0", "big accent", 22);
+        await type("загрузка модуля.... ok", "muted", 14);
+        await type("поиск секретов... найдено " + found.size + " из " + CODES.length, "muted", 14);
+        line("");
+        line('Введи <span class="accent">help</span>, чтобы увидеть команды.', "ok");
+        line('Подсказки: <span class="accent">hint</span>. Коды вводятся как есть.', "muted");
+        line("");
+      }
+
+      function printCodes() {
+        if (found.size === 0) {
+          line("Пока ничего не найдено. Попробуй hint.", "bad");
+          return;
+        }
+        const wrap = document.createElement("div");
+        wrap.className = "codes";
+        for (const item of CODES.filter((c) => found.has(c.code))) {
+          const card = document.createElement("div");
+          card.className = "code-card";
+          card.innerHTML = `<b>${item.code}</b> — ${item.title}`;
+          wrap.appendChild(card);
+        }
+        log.appendChild(wrap);
+        log.scrollTop = log.scrollHeight;
+      }
+
+      function help() {
+        line("Доступные команды:", "accent");
+        line("  help      — этот список");
+        line("  about     — что это за мод");
+        line("  hint      — подсказка к случайному коду");
+        line("  codes     — найденные коды");
+        line("  clear     — очистить экран");
+        line("  <код>     — проверить код");
+      }
+
+      function about() {
+        line("Мод для Яндекс Музыки на ПК: тексты без Плюса, фоны,", "ok");
+        line("aurora, текст на фоне, сезонные частицы и секретные темы.", "ok");
+        line("Коды открывают темы и эффекты в меню мода.", "muted");
+      }
+
+      function hint() {
+        const missing = CODES.filter((c) => !found.has(c.code));
+        if (missing.length === 0) {
+          line("Все коды уже найдены. Ты легенда.", "ok");
+          return;
+        }
+        const pick = missing[Math.floor(Math.random() * missing.length)];
+        line("Подсказка: " + pick.hint, "muted");
+      }
+
+      function tryCode(value) {
+        const item = CODES.find((c) => c.code === value);
+        if (!item) {
+          line("ACCESS DENIED: " + value, "bad");
+          return;
+        }
+        if (found.has(item.code)) {
+          line("Код уже найден: " + item.code + " — " + item.title, "ok");
+          return;
+        }
+        found.add(item.code);
+        save();
+        line("ACCESS GRANTED", "ok");
+        line("Код " + item.code + " открывает: " + item.title, "accent");
+        line("Введи его в меню мода → «Фоны интерфейса» → «Секретный раздел».", "muted");
+      }
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const value = input.value.trim();
+        input.value = "";
+        if (!value) return;
+
+        line('<span class="prompt">mod@local:~$</span> ' + escapeHtml(value));
+
+        const command = value.toLowerCase();
+        if (command === "help") return help();
+        if (command === "about") return about();
+        if (command === "hint") return hint();
+        if (command === "codes") return printCodes();
+        if (command === "clear") { log.innerHTML = ""; return; }
+
+        tryCode(value);
+      });
+
+      function escapeHtml(text) {
+        return text.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+      }
+
+      document.getElementById("screen").addEventListener("click", () => input.focus());
+      input.focus();
+      boot();
+    </script>
+  </body>
+</html>
