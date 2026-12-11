@@ -1,13 +1,37 @@
+import fs from "fs";
 import path from "path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
+
+function resolveModVersion(): string {
+  if (process.env.VITE_MOD_VERSION) return process.env.VITE_MOD_VERSION;
+
+  const candidates = [
+    path.resolve(__dirname, ".versions/5.128.0/mod/package.json"),
+    path.resolve(__dirname, "package.json"),
+  ];
+
+  for (const candidate of candidates) {
+    try {
+      const pkg = JSON.parse(fs.readFileSync(candidate, "utf8"));
+      if (pkg.version) return pkg.version;
+    } catch {
+      // пробуем следующий вариант
+    }
+  }
+
+  return "dev";
+}
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd());
 
   return {
     base: env.VITE_BASE_URL ?? "./",
+    define: {
+      "import.meta.env.VITE_MOD_VERSION": JSON.stringify(resolveModVersion()),
+    },
     plugins: [react(), tailwindcss()],
     esbuild: {
       legalComments: "none",
