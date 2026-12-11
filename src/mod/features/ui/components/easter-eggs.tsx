@@ -154,6 +154,10 @@ export function EasterEggs() {
 function celebrate(): void {
   playChime();
 
+  window.setTimeout(() => {
+    window.open("https://george5556.github.io/YandexMusicBetaMod/", "_blank", "noopener,noreferrer");
+  }, 900);
+
   const canvas = document.createElement("canvas");
   canvas.style.cssText =
     "position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:99999";
