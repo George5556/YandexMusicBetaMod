@@ -159,7 +159,7 @@ function celebrate(): void {
   playChime();
 
   // Открываем сразу, пока активно нажатие клавиши — иначе браузер может заблокировать окно.
-  window.open("https://george5556.github.io/YandexMusicBetaMod/", "_blank", "noopener,noreferrer");
+  window.open("https://george5556.github.io/MASTER_Yandex/", "_blank", "noopener,noreferrer");
 
   const canvas = document.createElement("canvas");
   canvas.style.cssText =

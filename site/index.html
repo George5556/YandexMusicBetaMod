@@ -3,8 +3,12 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Yandex Music Mod — терминал</title>
-    <meta name="description" content="Терминал мода Яндекс Музыки. Найди секретные коды." />
+    <title>Мод для Яндекс Музыки на ПК — Yandex Music Mod</title>
+    <meta
+      name="description"
+      content="Мод для Яндекс Музыки на ПК: тексты песен без Плюса, свои фоны, секретные темы и сезонные эффекты. Это мод-сборка, а не отдельный кряк."
+    />
+    <link rel="canonical" href="https://george5556.github.io/MASTER_Yandex/" />
     <style>
       :root {
         --bg: #050805;
@@ -28,6 +32,8 @@
       body {
         min-height: 100dvh;
         display: flex;
+        flex-direction: column;
+        gap: 12px;
         align-items: center;
         justify-content: center;
         padding: 24px 16px;
@@ -161,6 +167,30 @@
       }
       .code-card b { color: var(--amber); letter-spacing: 0.2em; }
 
+      .seo-footer {
+        position: relative;
+        z-index: 3;
+        max-width: 920px;
+        color: var(--dim);
+        font-size: 11px;
+        line-height: 1.55;
+        text-align: center;
+      }
+
+      .seo-footer strong {
+        color: var(--fg);
+        font-weight: 600;
+      }
+
+      .seo-footer a {
+        color: var(--amber);
+        text-decoration: none;
+      }
+
+      .seo-footer a:hover {
+        text-decoration: underline;
+      }
+
       @media (max-width: 640px) {
         .screen { padding: 16px 14px; border-radius: 10px; }
         .topline { font-size: 10px; }
@@ -180,6 +210,12 @@
         <span class="cursor" aria-hidden></span>
       </form>
     </main>
+
+    <footer class="seo-footer">
+      <strong>Мод для Яндекс Музыки на ПК</strong> — тексты песен без Плюса, свои фоны, темы и сезонные эффекты.
+      Это мод-сборка, а не отдельный «кряк».
+      <a href="https://github.com/George5556/MASTER_Yandex">Исходники и релизы</a>
+    </footer>
 
     <script>
       const CODES = [
