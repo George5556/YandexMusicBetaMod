@@ -39,7 +39,7 @@ import { RxUpdate } from "react-icons/rx";
 const IS_DEV = false;
 const DISCORD_INVITE_URL = "https://discord.gg/4nK7nk2sY8";
 const BOOSTY_URL = "https://boosty.to/yandexmusic";
-const GITHUB_REPO_URL = "https://github.com/George5556/YandexMusicBetaMod/";
+const GITHUB_REPO_URL = "https://github.com/George5556/MASTER_Yandex/";
 
 export default function App() {
   const [mountNode, setMountNode] = useState<HTMLDivElement | null>(null);
@@ -50,7 +50,7 @@ export default function App() {
     queryKey: ["appMeta"],
     queryFn: async () => {
       const data = await fetch(
-        "https://raw.githubusercontent.com/George5556/YandexMusicBetaMod/refs/heads/master/.meta/meta.json",
+        "https://raw.githubusercontent.com/George5556/MASTER_Yandex/refs/heads/master/.meta/meta.json",
       );
       if (data.status !== 200) {
         throw new Error("Failed to fetch app meta");

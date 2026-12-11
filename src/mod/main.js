@@ -322,7 +322,7 @@ mod_require("discordRPC");
     autoUpdater.setFeedURL({
       provider: "github",
       owner: "George5556",
-      repo: "YandexMusicBetaMod",
+      repo: "MASTER_Yandex",
     });
 
     autoUpdater.on("error", (error) => log("error", error?.message || error));
