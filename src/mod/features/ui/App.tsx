@@ -84,7 +84,12 @@ export default function App() {
           container = document.createElement("div");
           container.id = containerId;
           container.style.display = "flex";
+          container.style.width = "100%";
           container.style.justifyContent = "center";
+          container.style.alignItems = "center";
+          container.style.padding = "4px 8px";
+          container.style.boxSizing = "border-box";
+          container.style.flexShrink = "0";
 
           targetElement.parentNode?.insertBefore(container, targetElement);
         }
@@ -117,16 +122,16 @@ export default function App() {
 
   const sheetTrigger = (
     <>
-      <SheetTrigger className="flex w-full items-center justify-center gap-2.5 rounded-full border-2 border-[var(--ym-outline-color-primary-disabled)] p-[5px] text-[var(--ym-controls-color-primary-text-enabled_variant)] transition-colors duration-100 ease-in-out hover:bg-[var(--ym-surface-color-primary-enabled-list)] px-6">
+      <SheetTrigger className="flex w-full min-w-0 max-w-full shrink-0 items-center justify-center gap-2 overflow-hidden rounded-full border-2 border-[var(--ym-outline-color-primary-disabled)] px-2 py-[5px] text-[var(--ym-controls-color-primary-text-enabled_variant)] transition-colors duration-100 ease-in-out hover:bg-[var(--ym-surface-color-primary-enabled-list)]">
         <div
-          className="h-[25px] w-[25px] bg-contain bg-no-repeat"
+          className="h-[22px] w-[22px] shrink-0 bg-contain bg-no-repeat"
           style={{
             backgroundImage: `url(${logo})`,
           }}
         ></div>
-        <span className="trigger-text hidden lg:inline">Меню мода</span>
-        <Toaster position="bottom-right" />
+        <span className="trigger-text hidden whitespace-nowrap lg:inline">Меню мода</span>
       </SheetTrigger>
+      <Toaster position="bottom-right" />
 
       <SeasonalParticles />
       <ThemeLayer />

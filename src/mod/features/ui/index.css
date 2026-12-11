@@ -157,6 +157,11 @@ div[class*="PageHeaderArtist_donateControl__"] {
   display: none !important;
 }
 
+/* Скрываем рекламный баннер под контентом («Моя волна на двоих» и т.п.) */
+section[data-test-id="BAR_BELOW"]:has([data-test-id="BAR_BELOW_ADV_DISCLAIMER_TRIGGER_BUTTON"]) {
+  display: none !important;
+}
+
 /* Радужная подпись сборки в шапке меню мода */
 .dorogoy-rainbow {
   background-image: linear-gradient(
@@ -169,7 +174,8 @@ div[class*="PageHeaderArtist_donateControl__"] {
     #c084fc,
     #ff4d6d
   );
-  background-size: 300% 100%;
+  background-size: 200% 100%;
+  background-position: 0% 50%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -183,7 +189,7 @@ div[class*="PageHeaderArtist_donateControl__"] {
     background-position: 0% 50%;
   }
   to {
-    background-position: 300% 50%;
+    background-position: 100% 50%;
   }
 }
 

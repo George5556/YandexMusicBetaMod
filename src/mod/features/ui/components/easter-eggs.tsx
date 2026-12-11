@@ -9,8 +9,6 @@ const KONAMI = [
   "ArrowRight",
   "ArrowLeft",
   "ArrowRight",
-  "b",
-  "a",
 ];
 
 const EGGS_STYLE = `
@@ -110,22 +108,28 @@ export function EasterEggs() {
     document.documentElement.classList.toggle("maple-march8", egg?.emoji === "🌷");
 
     const onKey = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+
       if (event.key === "Escape" && april) {
         setApril(false);
         return;
       }
 
       const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-      sequence.current = [...sequence.current, key].slice(-KONAMI.length);
+      sequence.current = [...sequence.current, key].slice(-12);
 
-      if (sequence.current.join("|") === KONAMI.join("|")) {
+      const buffer = sequence.current;
+      const arrowMatch = buffer.slice(-KONAMI.length).join("|") === KONAMI.join("|");
+      const wordMatch = buffer.slice(-6).join("") === "konami";
+
+      if (arrowMatch || wordMatch) {
         sequence.current = [];
         celebrate();
       }
     };
 
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [april, egg]);
 
   return (
@@ -154,9 +158,8 @@ export function EasterEggs() {
 function celebrate(): void {
   playChime();
 
-  window.setTimeout(() => {
-    window.open("https://george5556.github.io/YandexMusicBetaMod/", "_blank", "noopener,noreferrer");
-  }, 900);
+  // Открываем сразу, пока активно нажатие клавиши — иначе браузер может заблокировать окно.
+  window.open("https://george5556.github.io/YandexMusicBetaMod/", "_blank", "noopener,noreferrer");
 
   const canvas = document.createElement("canvas");
   canvas.style.cssText =
