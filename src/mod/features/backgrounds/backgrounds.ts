@@ -70,6 +70,10 @@ const AURORA_CSS = `
       animation: none !important;
     }
   }
+
+  html.mod-window-blurred [data-test-id="PLAYERBAR_DESKTOP"] {
+    animation-play-state: paused !important;
+  }
 `;
 
 const KENBURNS_CSS = `
@@ -82,6 +86,10 @@ const KENBURNS_CSS = `
     [id^="yandex-music-mod-background-cover"] {
       animation: none !important;
     }
+  }
+
+  html.mod-window-blurred [id^="yandex-music-mod-background-cover"] {
+    animation-play-state: paused !important;
   }
 `;
 

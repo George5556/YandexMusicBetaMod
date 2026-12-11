@@ -43,7 +43,7 @@ const TEXT_STYLE = `
     text-align: center;
     opacity: 0;
     transition:
-      --yandex-music-mod-lyric-progress 420ms linear,
+      --yandex-music-mod-lyric-progress 180ms linear,
       opacity 600ms ease;
     contain: layout style;
   }
@@ -65,7 +65,7 @@ const TEXT_STYLE = `
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
-    text-shadow: 0 0 90px hsla(calc(var(--mod-aurora-hue, 210) * 1deg), 90%, 62%, 0.22);
+    text-shadow: 0 0 24px hsla(calc(var(--mod-aurora-hue, 210) * 1deg), 90%, 62%, 0.18);
     opacity: 0;
     transform: translateY(0.16em);
     transition:
@@ -78,6 +78,11 @@ const TEXT_STYLE = `
     #${LAYER_ID} > span {
       transition: none;
     }
+  }
+
+  html.mod-window-blurred #${LAYER_ID},
+  html.mod-window-blurred #${LAYER_ID} > span {
+    transition: none;
   }
 `;
 
@@ -322,8 +327,9 @@ async function syncTrack(wantsCover: boolean): Promise<void> {
 
 async function tick(): Promise<void> {
   if (ticking) return;
-  // В скрытом окне караоке и переливу нечего обновлять — не читаем DOM зря.
-  if (document.hidden) return;
+  // В скрытом или неактивном окне караоке и переливу нечего обновлять —
+  // не читаем DOM и не перерисовываем огромный текст зря.
+  if (document.hidden || !document.hasFocus()) return;
 
   ticking = true;
 

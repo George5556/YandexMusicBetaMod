@@ -7,6 +7,17 @@ import { initLiveVisuals, initVisualSettings } from "./features/live-visuals";
 // ретраится и засыпает лог ошибками. Отключаем его до инициализации.
 (window as unknown as { initErrorBooster?: () => void }).initErrorBooster = () => {};
 
+// Когда окно не в фокусе, тяжёлые анимации (аврора, частицы, караоке) не нужны.
+// Это сильно снижает нагрузку на GPU, если приложение просто висит на фоне.
+const syncWindowFocusClass = () => {
+  document.documentElement.classList.toggle("mod-window-blurred", !document.hasFocus());
+};
+
+window.addEventListener("focus", syncWindowFocusClass);
+window.addEventListener("blur", syncWindowFocusClass);
+document.addEventListener("visibilitychange", syncWindowFocusClass);
+syncWindowFocusClass();
+
 // Инициализация мода utils для перехвата запросов к yandex api
 initFetchInterceptor();
 

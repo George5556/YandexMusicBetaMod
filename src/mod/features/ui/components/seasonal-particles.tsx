@@ -82,7 +82,7 @@ function makeFirefly(): HTMLCanvasElement {
 const CONFIG: Record<ResolvedSeason, SeasonConfig> = {
   winter: {
     color: "#ffffff",
-    count: 70,
+    count: 48,
     radius: [2, 4],
     speed: [0.6, 2],
     wind: [-0.4, 1.2],
@@ -90,7 +90,7 @@ const CONFIG: Record<ResolvedSeason, SeasonConfig> = {
   },
   spring: {
     particle: "petal",
-    count: 32,
+    count: 22,
     radius: [10, 20],
     speed: [0.4, 1.4],
     wind: [0.4, 2],
@@ -99,7 +99,7 @@ const CONFIG: Record<ResolvedSeason, SeasonConfig> = {
   },
   summer: {
     particle: "firefly",
-    count: 26,
+    count: 18,
     radius: [8, 16],
     speed: [0.05, 0.4],
     wind: [-0.5, 0.5],
@@ -107,7 +107,7 @@ const CONFIG: Record<ResolvedSeason, SeasonConfig> = {
   },
   autumn: {
     particle: "leaf",
-    count: 30,
+    count: 20,
     radius: [12, 26],
     speed: [0.5, 1.6],
     wind: [-1.4, 0.6],
@@ -155,12 +155,31 @@ function usePageVisible(): boolean {
   return visible;
 }
 
+function useWindowFocused(): boolean {
+  const [focused, setFocused] = useState(() => document.hasFocus());
+
+  useEffect(() => {
+    const sync = () => setFocused(document.hasFocus());
+
+    sync();
+    window.addEventListener("focus", sync);
+    window.addEventListener("blur", sync);
+    return () => {
+      window.removeEventListener("focus", sync);
+      window.removeEventListener("blur", sync);
+    };
+  }, []);
+
+  return focused;
+}
+
 export function SeasonalParticles() {
   const [unlocked, setUnlocked] = useState(false);
   const [enabled, setEnabled] = useState(false);
   const [mode, setMode] = useState<SeasonMode>("auto");
   const reducedMotion = usePrefersReducedMotion();
   const pageVisible = usePageVisible();
+  const windowFocused = useWindowFocused();
 
   useEffect(() => {
     (async () => {
@@ -194,9 +213,9 @@ export function SeasonalParticles() {
 
   if (!unlocked || !enabled) return null;
 
-  // Скрытая вкладка и reduced-motion: частицы не рисуются вообще — rAF
+  // Скрытая вкладка, неактивное окно и reduced-motion: частицы не рисуются вообще — rAF
   // останавливается вместе с canvas, количество и вид частиц те же.
-  if (reducedMotion || !pageVisible) return null;
+  if (reducedMotion || !pageVisible || !windowFocused) return null;
 
   return (
     <Snowfall
