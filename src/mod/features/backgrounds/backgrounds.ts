@@ -5,6 +5,9 @@ import { ensureVisualsLoaded, getVisualsSettings } from "../live-visuals/setting
 import type { LiveVisualsSettings } from "../live-visuals/settings";
 
 const STYLE_ID = "yandex-music-mod-background-style";
+// Перерисовка приложения идёт пачками узлов: чиним слои один раз после паузы,
+// а не на каждую мутацию DOM.
+const RESTORE_DEBOUNCE_MS = 250;
 const IMAGE_LAYER_ID = "yandex-music-mod-background";
 const DIM_LAYER_ID = "yandex-music-mod-background-dim";
 const COVER_LAYER_IDS = ["yandex-music-mod-background-cover-a", "yandex-music-mod-background-cover-b"] as const;
@@ -347,25 +350,63 @@ export function initBackgrounds(): void {
   });
 
   // Приложение пересобирает <body> и удаляет слои фона — возвращаем их на место.
-  let restoreScheduled = false;
-  const scheduleRestore = () => {
-    if (restoreScheduled) return;
-    restoreScheduled = true;
+  let restoreTimer: number | null = null;
 
-    requestAnimationFrame(() => {
-      restoreScheduled = false;
+  const needsRestore = (): boolean => {
+    if (imageLayerElement && imageLayerElement.style.display !== "none" && !imageLayerElement.isConnected) {
+      return true;
+    }
 
-      if (imageLayerElement && imageLayerElement.style.display !== "none") ensureImageLayer();
-      if (dimLayerElement && dimLayerElement.style.display !== "none") ensureDimLayer();
+    if (dimLayerElement && dimLayerElement.style.display !== "none" && !dimLayerElement.isConnected) {
+      return true;
+    }
 
-      coverLayerElements.forEach((layer, index) => {
-        if (layer && layer.style.opacity !== "0") ensureCoverLayer(index as 0 | 1);
-      });
+    return coverLayerElements.some(
+      (coverLayer) => coverLayer !== null && coverLayer.style.opacity !== "0" && !coverLayer.isConnected,
+    );
+  };
+
+  const restoreLayers = () => {
+    restoreTimer = null;
+
+    if (imageLayerElement && imageLayerElement.style.display !== "none" && !imageLayerElement.isConnected) {
+      ensureImageLayer();
+    }
+
+    if (dimLayerElement && dimLayerElement.style.display !== "none" && !dimLayerElement.isConnected) {
+      ensureDimLayer();
+    }
+
+    coverLayerElements.forEach((coverLayer, index) => {
+      if (coverLayer && coverLayer.style.opacity !== "0" && !coverLayer.isConnected) {
+        ensureCoverLayer(index as 0 | 1);
+      }
     });
   };
 
+  // <body> за время жизни приложения может быть заменён: следим за актуальным.
+  let observedBody: HTMLElement | null = null;
+  let bodyObserver: MutationObserver | null = null;
+
+  const observeBody = () => {
+    const body = document.body;
+    if (!body || body === observedBody) return;
+
+    observedBody = body;
+    bodyObserver?.disconnect();
+    bodyObserver = new MutationObserver(scheduleRestore);
+    bodyObserver.observe(body, { childList: true });
+  };
+
+  const scheduleRestore = () => {
+    observeBody();
+
+    // Слой на месте — работать нечего: мутации DOM сами по себе нам не нужны.
+    if (restoreTimer !== null || !needsRestore()) return;
+
+    restoreTimer = window.setTimeout(restoreLayers, RESTORE_DEBOUNCE_MS);
+  };
+
   new MutationObserver(scheduleRestore).observe(document.documentElement, { childList: true });
-  new MutationObserver(scheduleRestore).observe(document.body ?? document.documentElement, {
-    childList: true,
-  });
+  observeBody();
 }

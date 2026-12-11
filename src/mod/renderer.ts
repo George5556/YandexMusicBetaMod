@@ -3,6 +3,10 @@ import { initLyrics } from "./features/lyrics";
 import { initBackgroundSettings, initBackgrounds } from "./features/backgrounds";
 import { initLiveVisuals, initVisualSettings } from "./features/live-visuals";
 
+// ErrorBooster из Яндекс Музыки при заблокированных запросах бесконечно
+// ретраится и засыпает лог ошибками. Отключаем его до инициализации.
+(window as unknown as { initErrorBooster?: () => void }).initErrorBooster = () => {};
+
 // Инициализация мода utils для перехвата запросов к yandex api
 initFetchInterceptor();
 

@@ -420,9 +420,17 @@ export async function processBuild(build: AppBuild) {
     const fullHtmlPath = path.join(appPath, htmlFile);
     console.log("patching html file", fullHtmlPath);
     const htmlFileContents = fs.readFileSync(fullHtmlPath, "utf8");
+
+    // ErrorBooster в Яндекс Музыке при заблокированных запросах уходит в
+    // бесконечный цикл ретраев и засыпает консоль/лог тысячами ошибок,
+    // из-за чего приложение заметно тормозит. Отключаем его совсем.
+    const withoutErrorBooster = htmlFileContents
+      .replace(/<script[^>]*id="error-booster-script"[^>]*>\s*<\/script>/gi, "")
+      .replace(/<script[^>]*>\s*initErrorBooster\(\{[\s\S]*?\}\);\s*<\/script>/gi, "");
+
     fs.writeFileSync(
       fullHtmlPath,
-      htmlFileContents.replace(
+      withoutErrorBooster.replace(
         "<head>",
         `<head><script src="/yandexMusicMod/renderer.js"></script>
         <link rel="stylesheet" href="/yandexMusicMod/renderer.css">`,

@@ -9,6 +9,8 @@ import { ensureVisualsLoaded, getVisualsSettings } from "./settings";
 const LAYER_ID = "yandex-music-mod-lyric";
 const STYLE_ID = "yandex-music-mod-lyric-style";
 
+// 450 мс: заливка строки анимируется 420 мс, и при более редком опросе она
+// замирала бы между тиками. Чаще не нужно — позиция и так читается из DOM.
 const POLL_MS = 450;
 const TRACK_POLL_EVERY = 4;
 const SWAP_DELAY_MS = 170;
@@ -16,7 +18,11 @@ const SWAP_DELAY_MS = 170;
 const PLAYER_SELECTORS = [
   'section[data-test-id="PLAYERBAR_DESKTOP"]',
   'section[data-test-id="VIBE_PLAYERBAR"]',
-];
+] as const;
+
+// На главной (My Vibe) нет entityMeta: запасной путь ищет id через React-props
+// и может сходить в сеть, поэтому дёргаем его только при наличии этого плеера.
+const VIBE_PLAYER_SELECTOR = PLAYER_SELECTORS[1];
 
 const TEXT_STYLE = `
   @property --yandex-music-mod-lyric-progress {
@@ -92,6 +98,10 @@ let swapToken = 0;
 let swapTimer: number | null = null;
 let coverCache: { id: string; url: string } | null = null;
 
+let lastAuroraHue: number | null = null;
+let lastAuroraStrength: number | null = null;
+let lastLayerOpacity: string | null = null;
+
 function ensureStyle(): void {
   if (document.getElementById(STYLE_ID)) return;
 
@@ -134,18 +144,18 @@ function setProgress(ratio: number): void {
 }
 
 function showLine(text: string | null): void {
-  const element = ensureLayer();
-
-  if (!textNode) return;
-
   if (text === null) {
     cancelSwap();
     displayedLine = null;
     pendingLine = null;
-    textNode.style.opacity = "0";
-    element.style.opacity = "0";
+    if (textNode) textNode.style.opacity = "0";
+    if (layer) layer.style.opacity = "0";
+    lastLayerOpacity = "0";
     return;
   }
+
+  const element = ensureLayer();
+  if (!textNode) return;
 
   if (text === displayedLine || text === pendingLine) return;
 
@@ -291,8 +301,30 @@ async function loadLyrics(id: string): Promise<void> {
   }
 }
 
+async function syncTrack(wantsCover: boolean): Promise<void> {
+  let id = getPlayerTrackId();
+
+  if (!id && document.querySelector(VIBE_PLAYER_SELECTOR)) {
+    id = (await readCurrentTrack())?.id ?? null;
+  }
+
+  if (id !== trackId) {
+    trackId = id;
+    lyricsTrackId = null;
+    lines = [];
+    showLine(null);
+
+    if (id) void loadLyrics(id);
+  }
+
+  if (wantsCover) setLivingCover(resolveCover(id));
+}
+
 async function tick(): Promise<void> {
   if (ticking) return;
+  // В скрытом окне караоке и переливу нечего обновлять — не читаем DOM зря.
+  if (document.hidden) return;
+
   ticking = true;
 
   try {
@@ -305,42 +337,61 @@ async function tick(): Promise<void> {
 
     ticks += 1;
 
-    const timing = readTiming();
+    // Ползунок нужен только караоке и переливу плеера: без них позиция трека
+    // ни на что не влияет, и лишние querySelector'ы каждый тик не нужны.
+    const wantsTiming = wantsAurora || (wantsWallpaper && lines.length > 0);
+    const timing = wantsTiming ? readTiming() : null;
     const positionSec = timing?.position ?? null;
     const durationSec = timing?.duration ?? null;
 
     if (ticks % TRACK_POLL_EVERY === 1) {
-      const id = getPlayerTrackId() ?? (await readCurrentTrack())?.id ?? null;
-
-      if (id !== trackId) {
-        trackId = id;
-        lyricsTrackId = null;
-        lines = [];
-        showLine(null);
-
-        if (id) void loadLyrics(id);
-      }
-
-      if (wantsCover) setLivingCover(resolveCover(id));
+      await syncTrack(wantsCover);
     }
 
     if (wantsAurora) {
-      const root = document.documentElement;
       const ratio = positionSec !== null && durationSec ? positionSec / durationSec : 0;
       const hue = Math.round((205 + Math.min(1, Math.max(0, ratio)) * 260) % 360);
+      const strength = settings.auroraIntensity / 100;
 
-      root.style.setProperty("--mod-aurora-hue", String(hue));
-      root.style.setProperty("--mod-aurora-strength", String(settings.auroraIntensity / 100));
+      if (hue !== lastAuroraHue) {
+        lastAuroraHue = hue;
+        document.documentElement.style.setProperty("--mod-aurora-hue", String(hue));
+      }
+
+      if (strength !== lastAuroraStrength) {
+        lastAuroraStrength = strength;
+        document.documentElement.style.setProperty("--mod-aurora-strength", String(strength));
+      }
     }
 
     if (!wantsCover) {
       setLivingCover(null);
     }
 
-    const element = ensureLayer();
-    element.style.opacity = wantsWallpaper ? String(settings.wallpaperOpacity / 100) : "0";
+    // Без обоев текстовая прослойка не нужна: не создаём её и не трогаем DOM,
+    // если она уже погашена.
+    if (!wantsWallpaper) {
+      if (lastLayerOpacity !== "0") {
+        if (layer && layer.isConnected) layer.style.opacity = "0";
+        lastLayerOpacity = "0";
+      }
 
-    if (wantsWallpaper && positionSec !== null && lines.length > 0) {
+      if (displayedLine !== null || pendingLine !== null || textNode?.style.opacity === "1") {
+        showLine(null);
+      }
+
+      return;
+    }
+
+    const element = ensureLayer();
+    const opacity = String(settings.wallpaperOpacity / 100);
+
+    if (opacity !== lastLayerOpacity) {
+      element.style.opacity = opacity;
+      lastLayerOpacity = opacity;
+    }
+
+    if (positionSec !== null && lines.length > 0) {
       const found = findLine(positionSec * 1000);
 
       if (found) {
@@ -350,8 +401,6 @@ async function tick(): Promise<void> {
           setProgress(found.ratio);
         }
       }
-    } else if (!wantsWallpaper) {
-      showLine(null);
     }
   } catch (error) {
     console.warn("[LiveVisuals] Tick failed:", error);
@@ -389,5 +438,10 @@ export function initLiveVisuals(): void {
     // Живой фон и свечение пересобираются мгновенно, не дожидаясь опроса.
     void refreshBackground();
     void tick();
+  });
+
+  // После возврата из фона догоняем позицию сразу, а не ждём следующий тик.
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) void tick();
   });
 }

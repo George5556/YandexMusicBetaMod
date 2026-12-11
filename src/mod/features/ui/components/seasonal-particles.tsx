@@ -122,10 +122,45 @@ const PARTICLES = {
   firefly: makeFirefly,
 } as const;
 
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+
+// У react-snowfall нет пропа паузы: его canvas останавливается только вместе
+// с компонентом, поэтому видимость вкладки и reduced-motion ведут к размонтированию.
+function usePrefersReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(() => window.matchMedia(REDUCED_MOTION_QUERY).matches);
+
+  useEffect(() => {
+    const query = window.matchMedia(REDUCED_MOTION_QUERY);
+    const sync = () => setReduced(query.matches);
+
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
+
+  return reduced;
+}
+
+function usePageVisible(): boolean {
+  const [visible, setVisible] = useState(() => !document.hidden);
+
+  useEffect(() => {
+    const sync = () => setVisible(!document.hidden);
+
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, []);
+
+  return visible;
+}
+
 export function SeasonalParticles() {
   const [unlocked, setUnlocked] = useState(false);
   const [enabled, setEnabled] = useState(false);
   const [mode, setMode] = useState<SeasonMode>("auto");
+  const reducedMotion = usePrefersReducedMotion();
+  const pageVisible = usePageVisible();
 
   useEffect(() => {
     (async () => {
@@ -158,6 +193,10 @@ export function SeasonalParticles() {
   }, [config.particle]);
 
   if (!unlocked || !enabled) return null;
+
+  // Скрытая вкладка и reduced-motion: частицы не рисуются вообще — rAF
+  // останавливается вместе с canvas, количество и вид частиц те же.
+  if (reducedMotion || !pageVisible) return null;
 
   return (
     <Snowfall

@@ -75,9 +75,22 @@ export default function App() {
     const targetSelector = 'div[class*="NavbarDesktopUserWidget_userProfileContainer"]';
     const containerId = "mod-sheet-container";
 
+    let currentMountNode: HTMLDivElement | null = null;
+    let scheduled = false;
+
     const checkAndPlaceButton = () => {
-      const targetElement = IS_DEV ? document.body : document.querySelector(targetSelector);
       let container = document.getElementById(containerId) as HTMLDivElement | null;
+
+      // Если кнопка уже стоит в навбаре — не трогаем DOM на каждое изменение страницы.
+      if (container?.isConnected) {
+        if (currentMountNode !== container) {
+          currentMountNode = container;
+          setMountNode(container);
+        }
+        return;
+      }
+
+      const targetElement = IS_DEV ? document.body : document.querySelector(targetSelector);
 
       if (targetElement) {
         if (!container) {
@@ -90,21 +103,42 @@ export default function App() {
           container.style.padding = "4px 8px";
           container.style.boxSizing = "border-box";
           container.style.flexShrink = "0";
+        }
 
+        if (container.parentNode !== targetElement.parentNode) {
           targetElement.parentNode?.insertBefore(container, targetElement);
         }
-        setMountNode(container);
+
+        if (currentMountNode !== container) {
+          currentMountNode = container;
+          setMountNode(container);
+        }
       } else {
         if (container) {
           container.remove();
         }
-        setMountNode(null);
+        if (currentMountNode !== null) {
+          currentMountNode = null;
+          setMountNode(null);
+        }
       }
+    };
+
+    // MutationObserver в Яндекс Музыке срабатывает очень часто (плеер, таймкоды,
+    // анимации). Ограничиваем проверку одним requestAnimationFrame.
+    const scheduleCheck = () => {
+      if (scheduled) return;
+      scheduled = true;
+
+      requestAnimationFrame(() => {
+        scheduled = false;
+        checkAndPlaceButton();
+      });
     };
 
     checkAndPlaceButton();
 
-    const observer = new MutationObserver(checkAndPlaceButton);
+    const observer = new MutationObserver(scheduleCheck);
 
     observer.observe(document.body, {
       childList: true,
